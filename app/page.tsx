@@ -1,6 +1,7 @@
  "use client";
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Menu, X, Shuffle, RotateCcw } from "lucide-react";
 
 const nav = ["Trang chủ","Hướng dẫn giải","Thành tích & BXH","Diễn đàn","Cơ cấu tổ chức"];
@@ -40,21 +41,21 @@ export default function Home(){
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
   const [page,setPage]=useState("Trang chủ");
   const [menu,setMenu]=useState(false);
-  const [login,setLogin]=useState(false);
+  const router = useRouter();
   return <main>
     <header className="topbar">
       <a className="brand" onClick={()=>setPage("Trang chủ")}><Image src="/club-logo.webp" alt="The Scrambled" width={54} height={54}/><span><b>The Scrambled</b><small>CLB Rubik NTH</small></span></a>
       <div className="school-pill"><Image src="/school-logo.webp" alt="Logo trường" width={36} height={36}/><span>Trường THPT Nguyễn Thượng Hiền</span></div>
       <button className="mobile-menu" onClick={()=>setMenu(!menu)} aria-label="Menu">{menu?<X/>:<Menu/>}</button>
       <nav className={menu?"nav open":"nav"}>{nav.map(n=><button key={n} className={page===n?"active":""} onClick={()=>{setPage(n);setMenu(false)}}>{n}</button>)}</nav>
-      <button className="primary login-btn" onClick={()=>setLogin(true)}>Đăng nhập</button>
+      <button className="primary login-btn" onClick={()=>router.push("/login")}>Đăng nhập</button>
     </header>
     {page==="Trang chủ" ? <>
       <section className="hero">
         <div className="school-pill hero-school"><Image src="/school-logo.webp" alt="" width={36} height={36}/><span>Trường THPT Nguyễn Thượng Hiền</span></div>
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
-        <div className="hero-actions"><button className="primary" onClick={()=>setLogin(true)}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>setPage("Hướng dẫn giải")}>Học cách giải</button></div>
+        <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>setPage("Hướng dẫn giải")}>Học cách giải</button></div>
         <Cube scrambled={scrambled} colors={cubeColors}/>
         <div className="cube-controls"><button className="secondary scramble" onClick={()=>{const next=!scrambled;setScrambled(next);setCubeColors(next?makeScrambledCube():makeSolvedCube());}}>{scrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {scrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button></div>
       </section>
@@ -62,13 +63,13 @@ export default function Home(){
       <section className="features wrap"><h2>Mọi thứ một cuber cần</h2><div className="feature-grid">
         {[["Hướng dẫn giải","LBL, CFOP, Roux, ZZ – từng bước nhỏ, kèm công thức và kinh nghiệm từ ban chuyên môn.",BookOpen,"Hướng dẫn giải"],["Thành tích & BXH","Ghi lại lượt giải, theo dõi Ao5, Ao12, PB và leo hạng theo Sub trên bảng xếp hạng.",Timer,"Thành tích & BXH"],["Diễn đàn & Chat","Thảo luận chung, thông báo CLB và phòng chat riêng theo Gen cho từng ban.",MessagesSquare,"Diễn đàn"],["Cơ cấu tổ chức","Gặp gỡ Leader và các trưởng ban đang vận hành The Scrambled.",Users,"Cơ cấu tổ chức"]].map(([title,desc,Icon,target]:any)=><button className="feature-card" key={title} onClick={()=>setPage(target)}><span className="iconbox"><Icon/></span><h3>{title} <ArrowRight/></h3><p>{desc}</p><b>Khám phá　→</b></button>)}
       </div></section>
-      <section className="cta wrap"><div><small>YOUR NEXT PERSONAL BEST</small><h2>Mỗi lượt xoay là một bước tiến.</h2><p>Tham gia cộng đồng The Scrambled và cùng nhau chinh phục những kỷ lục mới.</p></div><button className="primary" onClick={()=>setLogin(true)}>Tham gia CLB　<ArrowRight/></button></section>
+      <section className="cta wrap"><div><small>YOUR NEXT PERSONAL BEST</small><h2>Mỗi lượt xoay là một bước tiến.</h2><p>Tham gia cộng đồng The Scrambled và cùng nhau chinh phục những kỷ lục mới.</p></div><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB　<ArrowRight/></button></section>
     </> : <section className="subpage wrap"><small>THE SCRAMBLED · NTH</small><h1>{page}</h1><p className="lead">{page==="Hướng dẫn giải"?"Chọn phương pháp phù hợp và khám phá từng bước giải Rubik.":"Không gian dành cho cộng đồng The Scrambled."}</p>
       {page==="Hướng dẫn giải"?(selectedStep?<section className="panel formula-page"><div className="formula-head"><button className="secondary" onClick={()=>setSelectedStep(null)}>← Quay lại các phương pháp</button><span className="tag">{selectedStep.level}</span></div><h1>{selectedStep.step}</h1><p className="lead">{selectedStep.method} · Danh sách công thức đã được đăng cho bước giải này.</p><h2>Công thức đã đăng</h2>{formulaPosts.filter(x=>x.method===selectedStep.method&&x.step===selectedStep.step).length===0?<div className="formula-empty"><b>Chưa có công thức được đăng</b><p>Các công thức do Leader hoặc ban chuyên môn đăng cho bước này sẽ được liệt kê tại đây.</p></div>:<div className="formula-list">{formulaPosts.filter(x=>x.method===selectedStep.method&&x.step===selectedStep.step).map((f,i)=><article className="formula-item" key={i}><b>{f.title}</b><code>{f.algorithm}</code>{f.note&&<p className="muted">{f.note}</p>}</article>)}</div>}</section>:<div className="method-grid">{methods.map(m=><article className="panel method" key={m.name}><span className="tag">{m.level}</span><h2>{m.name}</h2><b>{m.sub}</b><div className="chips">{m.steps.map(s=><button key={s} onClick={()=>setSelectedStep({method:m.name,level:m.level,step:s})}>{s}</button>)}</div></article>)}</div>):
       page==="Thành tích & BXH"?<div className="panel"><h2>Bảng xếp hạng</h2><div className="table"><div className="tr th"><span>#</span><span>Thành viên</span><span>Gen</span><span>Average</span><span>Phân hạng</span></div>{demo.map((u,i)=><div className="tr" key={u.name}><span>{i+1}</span><b>{u.name}</b><span>{u.gen}</span><b style={{color:band(u.avg)[0]}}>{u.avg.toFixed(2)}s</b><span>{band(u.avg)[1]}</span></div>)}</div><p className="muted">Dữ liệu minh họa giao diện, sẽ hiển thị thành tích thật sau khi nạp dữ liệu.</p></div>:
       <div className="panel"><h2>{page==="Diễn đàn"?"Thông báo & thảo luận":"Thành viên cốt lõi"}</h2><p className="muted">Nội dung sẽ được hiển thị theo quyền thành viên sau khi đăng nhập.</p></div>}
     </section>}
     <footer><div className="footer-brand"><Image src="/club-logo.webp" alt="" width={54} height={54}/><span><b>The Scrambled</b><small>CLB Rubik THPT Nguyễn Thượng Hiền</small></span></div><a href="https://www.facebook.com/profile.php?id=61595983403044" target="_blank" rel="noreferrer">Liên hệ chúng tôi tại <strong>Fanpage Facebook chính thức</strong>　→</a><small>© 2026 The Scrambled · THPT Nguyễn Thượng Hiền</small></footer>
-    {login&&<div className="modal-backdrop" onClick={()=>setLogin(false)}><div className="modal panel" onClick={e=>e.stopPropagation()}><button className="close" onClick={()=>setLogin(false)}>×</button><Image src="/club-logo.webp" alt="" width={84} height={84}/><h1>Đăng nhập</h1><p>Chào mừng trở lại The Scrambled.</p><button className="secondary wide" onClick={()=>alert("Cần cấu hình Google OAuth trong Supabase Auth trước khi sử dụng.")}>G　Tiếp tục với Google</button><div className="or">hoặc</div><label>Email hoặc tên tài khoản<input placeholder="Nhập email hoặc tên tài khoản"/></label><label>Mật khẩu<input type="password" placeholder="Nhập mật khẩu"/></label><button className="primary wide" onClick={()=>alert("Đăng nhập sẽ hoạt động sau khi cấu hình Supabase Auth.")}>Đăng nhập</button><p className="muted">Chưa có tài khoản? <a>Đăng ký ngay</a></p></div></div>}
+
   </main>;
 }

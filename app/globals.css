@@ -32,3 +32,41 @@
 
 
 
+
+
+/* Authentication is a dedicated page, not a viewport-constrained modal. */
+.auth-page{min-height:100svh;display:grid;place-items:center;padding:28px 18px;background:radial-gradient(ellipse at 50% 0%,#1b2740 0%,var(--bg) 58%)}
+.auth-shell{width:min(520px,100%);padding:clamp(24px,5vw,42px);text-align:center;display:flex;flex-direction:column;align-items:stretch}
+.auth-shell>img{align-self:flex-start;border-radius:0;margin:12px 0 16px}
+.auth-shell h1{font-size:clamp(30px,6vw,40px);margin:0 0 4px}
+.auth-intro{color:var(--muted);margin:0 0 14px}
+.auth-back{display:flex;align-items:center;gap:8px;align-self:flex-start;color:#aebfe9;text-decoration:none;font-size:14px}
+.auth-shell label{display:block;text-align:left;font-weight:600;margin:14px 0}
+.auth-shell input{display:block;width:100%;margin-top:8px;padding:16px;border:1px solid #343b48;border-radius:14px;background:#202632;color:white;outline:none;font:inherit}
+.auth-shell input:focus{border-color:#7899f2;box-shadow:0 0 0 3px #7899f226}
+.auth-switch{color:var(--muted);margin:22px 0 0}
+.auth-switch button{border:0;background:none;color:#86a5ff;font-weight:700;padding:4px}
+@media(max-width:760px){
+ .topbar{height:76px;padding:0 14px;gap:10px}
+ .brand{min-width:0;flex:1;gap:9px}
+ .brand img{width:42px;height:42px}
+ .brand b{font-size:15px;white-space:nowrap}
+ .brand small{font-size:10px}
+ .topbar>.school-pill{display:none}
+ .mobile-menu{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:0 0 40px;border:1px solid #303745;border-radius:12px;background:#171c27}
+ .nav{display:none;top:76px;left:10px;right:10px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#111621;box-shadow:0 16px 36px #0008;gap:2px}
+ .nav.open{display:flex}
+ .nav button{font-size:14px;padding:12px;border-radius:10px}
+ .nav button.active{background:#202b43}
+ .login-btn{flex:0 0 auto;padding:10px 13px;border-radius:12px;font-size:12px;white-space:nowrap}
+}
+@media(min-width:761px) and (max-width:1100px){
+ .topbar{gap:14px;padding:0 18px}
+ .brand{min-width:185px}
+ .brand img{width:46px;height:46px}
+ .school-pill{min-width:0;max-width:220px;padding:6px 10px}
+ .school-pill span{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+ .nav{gap:8px}
+ .nav button{font-size:11px}
+ .login-btn{padding:11px 14px}
+}
