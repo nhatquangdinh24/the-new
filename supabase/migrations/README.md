@@ -1,0 +1,2 @@
+# Database migrations
+The `the new` Supabase project already contains the initial schema and RLS policies (profiles, roles, profile_roles, gens, profile_gens, solving methods/steps, algorithms, announcements/comments, chat_messages, solves, organization_cards, activity_logs). Use the Supabase dashboard migration history as the source of truth. Do not re-run an older non-idempotent bootstrap SQL against this existing database.
