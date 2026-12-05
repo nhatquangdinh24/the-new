@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="220" viewBox="100 140 540 620">
+  <defs>
+    <clipPath id="cube-silhouette">
+      <path d="M132 275 L386 154 L622 269 L622 635 L386 744 L132 620 Z"/>
+    </clipPath>
+  </defs>
+  <image href="/club-logo.webp" x="0" y="0" width="887" height="887" preserveAspectRatio="none" clip-path="url(#cube-silhouette)"/>
+</svg>
