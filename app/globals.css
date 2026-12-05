@@ -897,3 +897,64 @@
  .achievement-recent-open .achievement-recent-detail{display:none}
  .achievement-recent-delete{width:42px}
 }
+
+/* Generation administration: number-only form and recoverable archive controls. */
+.account-create-gen{display:flex;align-items:flex-end;justify-content:flex-start;gap:12px;max-width:430px}
+.account-gen-number-field{display:grid;gap:7px;min-width:145px;color:#dbe3f1;font-size:12px;font-weight:700}
+.account-gen-number-field input,.account-gen-edit input{width:100%;padding:11px 13px;border:1px solid #3b485d;border-radius:10px;background:#101722;color:#f5f7fb;font:inherit}
+.account-gen-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:18px}
+.account-gen-card{display:grid;gap:10px;padding:14px;border:1px solid #344561;background:#19243a;border-radius:14px;min-width:0}
+.account-gen-card.archived{opacity:.72;border-style:dashed;background:#131b28}
+.account-gen-card-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.account-gen-card-title strong{font-size:15px;color:#e8eefb}
+.account-gen-card-title span{font-size:9px;color:#9cacc3;padding:4px 7px;border:1px solid #465674;border-radius:999px;white-space:nowrap}
+.account-gen-card>small{font-size:10px;color:#9eacc1}
+.account-gen-card-actions{display:flex;gap:7px;flex-wrap:wrap}
+.account-gen-card-actions button,.account-gen-edit button{font-size:11px;padding:8px 10px;border-radius:9px}
+.account-gen-edit{display:grid;gap:10px}
+.account-gen-edit label{display:grid;gap:7px;font-size:12px;color:#c7d4e9}
+.account-gen-edit>div{display:flex;gap:8px}
+.account-gen-edit>div button{flex:1}
+.account-danger{border:1px solid #78444d;background:#3b222a;color:#ffd1d5}
+/* Chat room tools: message timeline, attachments archive and pinned messages. */
+.club-chat-view-tabs{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:11px 15px;border-bottom:1px solid #303d52;background:#111925}
+.club-chat-view-tabs button{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid transparent;border-radius:9px;background:transparent;color:#aab8ce;font-size:11px;font-weight:700}
+.club-chat-view-tabs button:hover{background:#1a2638}
+.club-chat-view-tabs button.active{border-color:#405a83;background:#22334f;color:#e6efff}
+.club-message-meta{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.club-pinned-label{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:999px;background:#4b3e24;color:#ffdf9a;font-size:9px;font-weight:800}
+.club-message.pinned{border-color:#8a7446;box-shadow:0 0 0 1px #c49a4622}
+.club-message-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:9px}
+.club-pin-action{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #455b80;border-radius:8px;background:#1b2b45;color:#c4d6fa;font-size:10px;font-weight:700}
+.club-pin-action:hover{background:#263d60;border-color:#7e9edc}
+.club-pinned-messages{max-height:640px}
+.club-room-media{display:grid;gap:12px;padding:16px;max-height:680px;overflow:auto}
+.club-room-media-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#e5edf9;font-size:13px}
+.club-room-media-heading span{font-size:10px;color:#9baac1}
+.club-room-media-group{padding:13px;border:1px solid #35445a;border-radius:12px;background:#111a28}
+.club-room-media-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.club-room-media-meta strong{font-size:11px;color:#b9caff}
+.club-room-media-meta time{font-size:10px;color:#8795ac}
+.club-view-message{margin-top:9px;padding:5px 8px;border:0;background:none;color:#a9c0f8;font-size:10px}
+.club-attachment video{display:block;width:100%;max-height:230px;object-fit:contain;border-radius:8px;background:#05080e}
+.club-attachment{min-width:0}
+@media(max-width:760px){
+ .account-create-gen{max-width:none;align-items:flex-end}
+ .account-gen-number-field{min-width:0;flex:1}
+ .account-gen-list{grid-template-columns:1fr}
+ .club-chat-view-tabs{gap:4px;padding:9px}
+ .club-chat-view-tabs button{font-size:10px;padding:7px 8px}
+ .club-room-media{padding:10px}
+}
+/* Official Sub colors are shared with the homepage legend. */
+.ranking-sub-legend{display:flex;align-items:center;gap:7px 14px;flex-wrap:wrap;margin-top:10px}
+.ranking-sub-legend span{font-size:10px;font-weight:800;white-space:nowrap}
+.ranking-member-name{display:block;font-weight:850}
+.ranking-member-name.sub-10,.speed-band.sub-10,.ranking-sub-legend .sub-10{color:#ef476f}
+.ranking-member-name.sub-15,.speed-band.sub-15,.ranking-sub-legend .sub-15{color:#79a5ff}
+.ranking-member-name.sub-20,.speed-band.sub-20,.ranking-sub-legend .sub-20{color:#69c77b}
+.ranking-member-name.sub-25,.speed-band.sub-25,.ranking-sub-legend .sub-25{color:#f39a32}
+.ranking-member-name.sub-30,.speed-band.sub-30,.ranking-sub-legend .sub-30{color:#e6d34f}
+.ranking-member-name.sub-30-plus,.speed-band.sub-30-plus,.ranking-sub-legend .sub-30-plus{color:#f4f5f7}
+.ranking-member-name.sub-unranked,.speed-band.sub-unranked{color:#aab6c8}
+.speed-band{border:1px solid currentColor;background:#ffffff0b}
