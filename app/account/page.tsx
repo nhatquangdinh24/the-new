@@ -269,7 +269,7 @@ export default function AccountPage() {
     setBusy(true);
     const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
     if (updateError) setError(updateError.message);
-    else { setNewPassword(""); setConfirmPassword(""); setNotice("Đã đổi mật khẩu thành công."); }
+    else { setNewPassword(""); setConfirmPassword(""); await recordActivity("password_changed", "profile", userId); setNotice("Đã đổi mật khẩu thành công."); }
     setBusy(false);
   }
 
@@ -280,6 +280,8 @@ export default function AccountPage() {
     if (insertError) setError(insertError.message);
     else {
       await supabase.from("profile_roles").delete().eq("profile_id", member.id).eq("role_id", "unclassified");
+      const role = roles.find(item => item.id === roleToAdd);
+      await recordActivity("member_role_assigned", "profile", member.id, { member_username: member.username, role_id: roleToAdd, role_label: role?.label ?? roleToAdd });
       setNotice("Đã cấp thẻ chức vụ.");
       await loadAccount(userId, email);
     }
@@ -297,6 +299,8 @@ export default function AccountPage() {
         await supabase.from("profile_roles").upsert({ profile_id: member.id, role_id: "unclassified", assigned_by: userId }, { onConflict: "profile_id,role_id" });
         await supabase.from("profiles").update({ status: "pending", updated_at: new Date().toISOString() }).eq("id", member.id);
       }
+      const role = roles.find(item => item.id === roleId);
+      await recordActivity("member_role_removed", "profile", member.id, { member_username: member.username, role_id: roleId, role_label: role?.label ?? roleId });
       setNotice("Đã thu hồi thẻ chức vụ.");
       await loadAccount(userId, email);
     }
@@ -313,6 +317,7 @@ export default function AccountPage() {
     if (updateError) setError(updateError.message);
     else {
       await supabase.from("profile_roles").delete().eq("profile_id", member.id).eq("role_id", "unclassified");
+      await recordActivity("member_approved", "profile", member.id, { member_username: member.username });
       setNotice("Đã phê duyệt @" + member.username + ".");
       await loadAccount(userId, email);
     }
@@ -325,7 +330,11 @@ export default function AccountPage() {
     const nextStatus = member.status === "suspended" ? "pending" : "suspended";
     const { error: updateError } = await supabase.from("profiles").update({ status: nextStatus, updated_at: new Date().toISOString() }).eq("id", member.id);
     if (updateError) setError(updateError.message);
-    else { setNotice(nextStatus === "suspended" ? "Đã tạm khóa tài khoản." : "Đã mở khóa; hồ sơ trở lại trạng thái chờ duyệt."); await loadAccount(userId, email); }
+    else {
+      await recordActivity(nextStatus === "suspended" ? "member_suspended" : "member_reactivated", "profile", member.id, { member_username: member.username });
+      setNotice(nextStatus === "suspended" ? "Đã tạm khóa tài khoản." : "Đã mở khóa; hồ sơ trở lại trạng thái chờ duyệt.");
+      await loadAccount(userId, email);
+    }
     setBusy(false);
   }
 
