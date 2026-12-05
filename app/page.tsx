@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Bell, UserRound, Shuffle, RotateCcw } from "lucide-react";
+import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Bell, Shuffle, RotateCcw } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
 const methods = [
@@ -57,7 +57,7 @@ export default function Home(){
   return <main>
     {page==="Trang chủ" ? <>
       <section className="hero">
-        <div className="school-pill hero-school"><Image src="/school-logo.webp" alt="" width={36} height={36}/><span>Trường THPT Nguyễn Thượng Hiền</span></div>
+        <div className="school-pill hero-school"><Image src="/school-logo.webp" alt="Logo trường" width={68} height={68}/><span>Trường THPT Nguyễn Thượng Hiền</span></div>
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
         <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>router.push("/guide")}>Học cách giải</button></div>
@@ -66,7 +66,7 @@ export default function Home(){
       </section>
       <section className="legend"><b>MÀU SUB TRÊN BẢNG XẾP HẠNG 3×3</b><div>{[["30s+","#f4f5f7"],["Sub 30","#e6d34f"],["Sub 25","#f39a32"],["Sub 20","#69c77b"],["Sub 15","#79a5ff"],["Sub 10","#ef476f"]].map(x=><span key={x[0]} style={{color:x[1]}}>●　{x[0]}</span>)}</div></section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
-        {[["Hướng dẫn giải","LBL, CFOP, Roux, ZZ – từng bước nhỏ, kèm công thức và kinh nghiệm từ ban chuyên môn.",BookOpen,"/guide"],["Thành tích & BXH","Đồng hồ luyện tập, lịch sử giải, PB, Ao5, Ao12 và xếp hạng theo mốc Sub.",Timer,"/achievements"],["Kho công thức","Các công thức theo phương pháp và từng bước giải do ban chuyên môn chia sẻ.",BookOpen,"/formulas"],["Thông báo","Tin tức, hoạt động và thông báo chính thức của CLB.",Bell,"/announcements"],["Nhóm chat","Trao đổi theo Gen và theo ban, đúng phạm vi được phân công.",MessagesSquare,"/chat"],["Cơ cấu tổ chức","Hồ sơ và hình ảnh Leader, các Head cùng ban điều hành cốt lõi.",Users,"/organization"],["Tài khoản","Hồ sơ cá nhân, thẻ chức vụ, phân Gen và toàn bộ quyền quản trị Leader.",UserRound,"/account"]].map(([title,desc,Icon,target]:any)=><button className="feature-card" key={title} onClick={()=>router.push(target)}><span className="iconbox"><Icon/></span><h3>{title} <ArrowRight/></h3><p>{desc}</p><b>Khám phá　→</b></button>)}
+        {[["Hướng dẫn giải","LBL, CFOP, Roux, ZZ – từng bước nhỏ, kèm công thức và kinh nghiệm từ ban chuyên môn.",BookOpen,"/guide"],["Thành tích & BXH","Đồng hồ luyện tập, lịch sử giải, PB, Ao5, Ao12 và xếp hạng theo mốc Sub.",Timer,"/achievements"],["Kho công thức","Các công thức theo phương pháp và từng bước giải do ban chuyên môn chia sẻ.",BookOpen,"/formulas"],["Thông báo","Tin tức, hoạt động và thông báo chính thức của CLB.",Bell,"/announcements"],["Nhóm chat","Trao đổi theo Gen và theo ban, đúng phạm vi được phân công.",MessagesSquare,"/chat"],["Cơ cấu tổ chức","Hồ sơ và hình ảnh Leader, các Head cùng ban điều hành cốt lõi.",Users,"/organization"]].map(([title,desc,Icon,target]:any)=><button className="feature-card" key={title} onClick={()=>router.push(target)}><span className="iconbox"><Icon/></span><h3>{title} <ArrowRight/></h3><p>{desc}</p><b>Khám phá　→</b></button>)}
       </div></section>
       <section className="cta wrap"><div><small>YOUR NEXT PERSONAL BEST</small><h2>Mỗi lượt xoay là một bước tiến.</h2><p>Tham gia cộng đồng The Scrambled và cùng nhau chinh phục những kỷ lục mới.</p></div><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB　<ArrowRight/></button></section>
     </> : <section className="subpage wrap"><small>THE SCRAMBLED · NTH</small><h1>{page}</h1><p className="lead">{page==="Hướng dẫn giải"?"Chọn phương pháp phù hợp và khám phá từng bước giải Rubik.":"Không gian dành cho cộng đồng The Scrambled."}</p>
