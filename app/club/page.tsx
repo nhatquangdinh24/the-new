@@ -127,7 +127,7 @@ export default function ClubWorkspacePage() {
     setAnnouncements((noticeResult.data ?? []) as Announcement[]);
     const genRows = (genResult.data ?? []) as Gen[];
     setGens(genRows);
-    setActiveGenFallback(genRows);
+    setSelectedGenId(current => current && genRows.some(gen => gen.id === current) ? current : (genRows[0]?.id ?? ""));
     setMethods((methodResult.data ?? []) as SolveMethod[]);
     const stepRows = (stepResult.data ?? []) as SolveStep[];
     setSteps(stepRows);
@@ -135,10 +135,6 @@ export default function ClubWorkspacePage() {
     setGenNumber(String(Math.max(0, ...genRows.map(gen => gen.generation_number)) + 1));
     setDataLoading(false);
   }, [supabase, userId]);
-
-  function setActiveGenFallback(rows: Gen[]) {
-    setSelectedGenId(current => current && rows.some(gen => gen.id === current) ? current : (rows[0]?.id ?? ""));
-  }
 
   useEffect(() => {
     if (userId) void refreshWorkspace();
