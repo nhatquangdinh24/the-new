@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, Camera, CheckCircle2, CircleAlert, Crown, History, LoaderCircle,
+  ArrowLeft, Camera, CheckCircle2, CircleAlert, Crown, LoaderCircle,
   LogOut, Plus, Save, ShieldCheck, Trash2, UserRound, X, KeyRound, Users, Layers3,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
@@ -14,7 +14,6 @@ type Member = {
   id: string; username: string; display_name: string; status: "pending" | "approved" | "suspended";
   avatar_url: string | null; created_at: string; roleIds: string[]; genIds: string[];
 };
-type Activity = { id: number; actor_id: string | null; action: string; created_at: string; details: Record<string, unknown> };
 type Handover = {
   id: string; from_profile_id: string; to_profile_id: string;
   status: "pending" | "completed" | "rejected" | "cancelled"; message: string | null;
@@ -24,40 +23,6 @@ type Handover = {
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
 }
-function actionLabel(action: string) {
-  const labels: Record<string, string> = {
-    initial_leader_activated: "Kích hoạt tài khoản Leader đầu tiên",
-    leader_handover_requested: "Gửi đề nghị nhượng quyền Leader",
-    leader_handover_completed: "Hoàn tất nhượng quyền Leader",
-    leader_handover_rejected: "Từ chối đề nghị nhượng quyền",
-    leader_handover_cancelled: "Rút đề nghị nhượng quyền Leader",
-    member_account_deleted: "Xóa tài khoản thành viên",
-    profile_updated: "Cập nhật hồ sơ cá nhân",
-    password_changed: "Đổi mật khẩu",
-    member_role_assigned: "Được cấp thẻ chức vụ",
-    member_role_removed: "Bị thu hồi thẻ chức vụ",
-    member_approved: "Được Leader phê duyệt",
-    member_suspended: "Tài khoản bị tạm khóa",
-    member_reactivated: "Tài khoản được mở khóa",
-    member_gen_assigned: "Được phân công Gen",
-    member_gen_removed: "Bị thu hồi phân công Gen",
-    gen_created: "Tạo Gen mới",
-  };
-  return labels[action] ?? action.replaceAll("_", " ");
-}
-function activityDetail(item: Activity) {
-  const details = item.details ?? {};
-  const bits: string[] = [];
-  const member = typeof details.member_username === "string" ? "@" + details.member_username : "";
-  const role = typeof details.role_label === "string" ? details.role_label : "";
-  const gen = typeof details.gen_name === "string" ? details.gen_name : "";
-  if (member) bits.push(member);
-  if (role) bits.push(role);
-  if (gen) bits.push(gen);
-  if (typeof details.actor_username === "string") bits.push("Thực hiện bởi @" + details.actor_username);
-  return bits.join(" · ");
-}
-
 export default function AccountPage() {
   const supabase = useMemo(() => createClient(), []);
   const [loading, setLoading] = useState(true);
@@ -73,7 +38,6 @@ export default function AccountPage() {
   const [myGens, setMyGens] = useState<Gen[]>([]);
   const [roles, setRoles] = useState<Role[]>([]);
   const [allGens, setAllGens] = useState<Gen[]>([]);
-  const [activities, setActivities] = useState<Activity[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
   const [handoverRequests, setHandoverRequests] = useState<Handover[]>([]);
   const [candidates, setCandidates] = useState<{ candidate_id: string; username: string; display_name: string }[]>([]);
@@ -121,13 +85,12 @@ export default function AccountPage() {
     setError("");
     setUserId(id);
     setEmail(userEmail);
-    const [profileResult, rolesResult, genLinksResult, roleCatalogResult, gensResult, activityResult] = await Promise.all([
+    const [profileResult, rolesResult, genLinksResult, roleCatalogResult, gensResult] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name,avatar_url,status,created_at").eq("id", id).maybeSingle(),
       supabase.from("profile_roles").select("role_id").eq("profile_id", id),
       supabase.from("profile_gens").select("gen_id").eq("profile_id", id),
       supabase.from("roles").select("id,label,department,is_head").order("label"),
       supabase.from("gens").select("id,name,generation_number").order("generation_number"),
-      supabase.from("activity_logs").select("id,actor_id,action,created_at,details").or("actor_id.eq." + id + ",target_id.eq." + id).order("created_at", { ascending: false }).limit(40),
     ]);
 
     if (profileResult.error) setError(profileResult.error.message);
@@ -146,7 +109,6 @@ export default function AccountPage() {
     setAllGens(genRows);
     const ownGenIds = (genLinksResult.data ?? []).map(row => row.gen_id);
     setMyGens(genRows.filter(gen => ownGenIds.includes(gen.id)));
-    setActivities((activityResult.data ?? []) as Activity[]);
 
     if (ownRoles.includes("leader")) {
       const [profilesResult, allRoleLinksResult, allGenLinksResult, requestsResult, candidateResult] = await Promise.all([
