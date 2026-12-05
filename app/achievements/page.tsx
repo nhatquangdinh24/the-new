@@ -313,11 +313,13 @@ export default function AchievementsPage() {
   async function saveSolve(){
     if(!userId||timerMode!=="stopped"||elapsedMs<=0)return;
     setBusy(true);setError("");setNotice("");
-    const {data:savedSolve,error:insertError}=await supabase.from("solves").insert({
-      profile_id:userId,time_ms:Math.round(elapsedMs),penalty,note:note.trim(),
-      scramble,puzzle_type:puzzleType,solved_at:new Date().toISOString(),
-    }).select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at").single();
+    const {data:savedResult,error:insertError}=await supabase.rpc("save_solve",{
+      p_time_ms:Math.round(elapsedMs),p_penalty:penalty,p_note:note.trim(),
+      p_scramble:scramble,p_puzzle_type:puzzleType,
+    });
+    const savedSolve=(Array.isArray(savedResult)?savedResult[0]:savedResult) as Solve|null;
     if(insertError)setError("Không thể lưu lượt giải: "+insertError.message);
+    else if(!savedSolve?.id)setError("Máy chủ chưa trả về mã lượt giải. Hãy tải lại lịch sử trước khi bấm lưu lần nữa để tránh tạo trùng.");
     else{
       setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử cá nhân.");
       setSelectedSolve(savedSolve as SolveDetail);
