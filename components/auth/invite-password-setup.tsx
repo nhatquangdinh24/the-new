@@ -5,34 +5,33 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
-type InviteState = "checking" | "none" | "password" | "saving" | "done" | "error";
+type InviteState = "none" | "checking" | "password" | "saving" | "done" | "error";
 
 export default function InvitePasswordSetup({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<InviteState>("checking");
+  const [state, setState] = useState<InviteState>("none");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Supabase's standard Invite user template verifies the link first, then
-    // redirects to Site URL with the invite session in the URL fragment.
-    // The browser client detects that session; no custom TokenHash template is needed.
+    // The standard Supabase Invite user email verifies {{ .ConfirmationURL }}
+    // and returns the browser to Site URL with an invite session in the URL hash.
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const isInvite = query.get("type") === "invite" || fragment.get("type") === "invite";
-
-    if (!isInvite) {
-      setState("none");
-      return;
-    }
+    if (!isInvite) return;
 
     let active = true;
+    setState("checking");
+
+    // Create the browser client only after reading the invite marker so it
+    // cannot consume/remove the URL fragment before this component sees it.
     const supabase = createClient();
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
       if (sessionError || !data.session) {
-        setError("Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu gửi lời mời mới.");
+        setError("Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới.");
         setState("error");
         return;
       }
@@ -68,7 +67,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
       return;
     }
 
-    // Remove the one-time access tokens from the address bar after password setup.
+    // Supabase keeps the verified session; clear the one-time URL hash.
     window.history.replaceState({}, document.title, window.location.pathname);
     setState("done");
   }
@@ -88,7 +87,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
         {state === "password" && (
           <>
-            <div className="auth-note"><ShieldCheck size={19} /> Liên kết mời đã được Supabase xác minh. Hãy tạo mật khẩu cho tài khoản.</div>
+            <div className="auth-note"><ShieldCheck size={19} /> Supabase đã xác minh lời mời. Hãy tạo mật khẩu cho tài khoản.</div>
             <form onSubmit={savePassword}>
               <label>Mật khẩu mới<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Ít nhất 8 ký tự" /></label>
               <label>Nhập lại mật khẩu<input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Nhập lại mật khẩu" /></label>
@@ -100,8 +99,8 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
         {state === "saving" && <p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang lưu mật khẩu...</p>}
         {state === "done" && (
           <>
-            <div className="auth-success"><CheckCircle2 size={20} /> Mật khẩu đã được thiết lập. Bạn có thể đăng nhập.</div>
-            <Link className="primary wide auth-action" href="/login">Đến trang đăng nhập</Link>
+            <div className="auth-success"><CheckCircle2 size={20} /> Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng.</div>
+            <Link className="primary wide auth-action" href="/">Vào website</Link>
           </>
         )}
         {state === "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
