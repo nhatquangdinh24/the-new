@@ -36,7 +36,7 @@ function Cube({scrambled,colors,rotation,onRotationChange}:{scrambled:boolean;co
     if(!active||active.pointerId!==event.pointerId)return;
     const dx=event.clientX-active.x;
     const dy=event.clientY-active.y;
-    onRotationChange({x:Math.max(-82,Math.min(82,active.startX-dy*.65)),y:active.startY-dx*.65});
+    onRotationChange({x:Math.max(-82,Math.min(82,active.startX-dy*.65)),y:active.startY+dx*.65});
   }
   function stopDrag(event:React.PointerEvent<HTMLDivElement>){
     if(drag.current?.pointerId===event.pointerId)drag.current=null;
