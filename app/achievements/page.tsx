@@ -186,6 +186,19 @@ export default function AchievementsPage() {
   const bestAo5=bestAverage(threeByThreeSolves,5);
   const bestAo12=bestAverage(threeByThreeSolves,12);
   const chartSolves=threeByThreeSolves.slice().reverse();
+  const latestSolve=solves[0]??null;
+  const chartWidth=Math.max(720,chartSolves.length*70+120);
+  const chartMinValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.min(value,effectiveTime(solve)):value,Number.POSITIVE_INFINITY);
+  const chartMaxValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.max(value,effectiveTime(solve)):value,0);
+  const chartLower=Number.isFinite(chartMinValue)?Math.max(0,chartMinValue-Math.max(500,(chartMaxValue-chartMinValue)*.12)):0;
+  const chartUpper=Math.max(chartMaxValue+Math.max(500,(chartMaxValue-chartMinValue)*.12),chartLower+1000);
+  const chartPoints=chartSolves.map((solve,index)=>{
+    const value=effectiveTime(solve);
+    const x=chartSolves.length<=1?chartWidth/2:60+index*(chartWidth-120)/(chartSolves.length-1);
+    const y=solve.penalty==="dnf"?34:210-((value-chartLower)/(chartUpper-chartLower))*160;
+    return {solve,index,x,y,value};
+  });
+  const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
   const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
   const displayHistory=tab==="all"&&canSeeAll?allHistory:historySolves.map(row=>({...row,memberName:"Bạn",username:""}));
   const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
@@ -335,12 +348,12 @@ export default function AchievementsPage() {
     const label=puzzleLabel(solve.puzzle_type);
     if(!window.confirm("Xóa thành tích "+label+" này? Kết quả sẽ bị xóa khỏi lịch sử và được tính lại trên biểu đồ/bảng xếp hạng. Thao tác này không thể hoàn tác."))return;
     setBusy(true);setError("");setNotice("");
-    const {data:deleted,error:deleteError}=await supabase.from("solves").delete().eq("id",solve.id).select("id").maybeSingle();
+    const {data:deleted,error:deleteError}=await supabase.rpc("delete_solve",{p_solve_id:solve.id});
     if(deleteError)setError("Không thể xóa thành tích: "+deleteError.message);
-    else if(!deleted)setError("Không tìm thấy thành tích hoặc bạn không có quyền xóa.");
+    else if(deleted!==true)setError("Không tìm thấy lượt giải cần xóa.");
     else{
       setSelectedSolve(null);
-      setNotice("Đã xóa thành tích. Biểu đồ và bảng xếp hạng 3×3 đã được cập nhật theo dữ liệu còn lại.");
+      setNotice("Đã xóa thành tích. Lịch sử, biểu đồ và bảng xếp hạng đã được cập nhật.");
       await loadData(userId,roleIds);
       if(tab==="all")await loadFullHistory();
     }
@@ -431,36 +444,41 @@ export default function AchievementsPage() {
               <article className="panel achievement-stat"><small>PERSONAL BEST · 3×3</small><strong>{formatTime(pb)}</strong><span>Lượt giải đơn nhanh nhất</span></article>
               <article className="panel achievement-stat"><small>AO5 HIỆN TẠI · 3×3</small><strong>{formatTime(ao5)}</strong><span>{threeByThreeSolves.length>=5?"5 lượt 3×3 gần nhất":"Cần ít nhất 5 lượt 3×3"}</span></article>
               <article className="panel achievement-stat"><small>AO12 HIỆN TẠI · 3×3</small><strong>{formatTime(ao12)}</strong><span>{threeByThreeSolves.length>=12?"12 lượt 3×3 gần nhất":"Cần ít nhất 12 lượt 3×3"}</span></article>
-              <article className="panel achievement-stat"><small>TỔNG LƯỢT 3×3</small><strong>{threeByThreeSolves.length}</strong><span>Không tính các loại Rubik khác</span></article>
+              <article className="panel achievement-stat latest-solve-stat"><small>LƯỢT GIẢI MỚI NHẤT</small><strong>{latestSolve?(latestSolve.penalty==="dnf"?"DNF":formatTime(effectiveTime(latestSolve))):"—"}</strong><span>{latestSolve?puzzleLabel(latestSolve.puzzle_type)+" · "+new Date(latestSolve.solved_at).toLocaleString("vi-VN"):"Chưa có lượt giải nào"}</span><em>{latestSolve?"Ghi chú: "+(latestSolve.note?.trim()||"Không có ghi chú")+" · "+(latestSolve.puzzle_type==="3x3"?"Được tính vào thống kê 3×3":"Lưu riêng, không tính vào BXH 3×3"):"Lượt giải ở mọi loại Rubik sẽ được ghi nhận tại đây."}</em></article>
             </div>
             <div className="panel achievement-chart-panel">
               <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ toàn bộ lượt giải từ đầu</h2><p className="muted">Đang hiển thị {chartSolves.length} lượt 3×3, theo thứ tự từ cũ đến mới.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
-                <div className="achievement-chart-scroll">
-                  <div className="achievement-chart full-history-chart" role="img" aria-label="Biểu đồ tất cả lượt giải 3x3 từ đầu">
-                    {chartSolves.map((solve,index)=>{const value=effectiveTime(solve);const finite=Number.isFinite(value);const values=chartSolves.map(effectiveTime).filter(Number.isFinite);const min=values.length?Math.min(...values):0;const max=values.length?Math.max(...values):1;const spread=Math.max(1,max-min);const height=finite?42+((value-min)/spread)*48:12;return <div className="achievement-chart-column" key={solve.id} title={"Lượt "+(index+1)+" · "+(solve.penalty==="dnf"?"DNF":formatTime(value))+" · "+new Date(solve.solved_at).toLocaleString("vi-VN")}><div className={"achievement-chart-bar"+(solve.penalty==="dnf"?" dnf":"")} style={{height:height+"%"}}/><small>{formatTime(finite?value:null)}</small><span>{index+1}</span></div>;})}
-                  </div>
+                <div className="achievement-chart-scroll line-chart-scroll">
+                  <svg className="line-history-chart" width={chartWidth} height="260" viewBox={"0 0 "+chartWidth+" 260"} role="img" aria-label="Biểu đồ đường toàn bộ lượt giải 3×3 từ đầu">
+                    {[50,103,156,210].map(y=><g key={y}><line x1="48" y1={y} x2={chartWidth-36} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="8" y={y+4} fill="#8796ad" fontSize="10">{y===50?"Chậm":y===210?"Nhanh":""}</text></g>)}
+                    {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
+                    {chartPoints.map(point=><g key={point.solve.id}>
+                      <title>{"Lượt "+(point.index+1)+" · "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+" · "+new Date(point.solve.solved_at).toLocaleString("vi-VN")}</title>
+                      <circle cx={point.x} cy={point.y} r="5.5" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
+                      <text x={point.x} y={Math.max(17,point.y-13)} fill="#dce6ff" fontSize="10" textAnchor="middle">{point.solve.penalty==="dnf"?"DNF":formatTime(point.value)}</text>
+                      <text x={point.x} y="244" fill="#8796ad" fontSize="10" textAnchor="middle">{point.index+1}</text>
+                    </g>)}
+                  </svg>
                 </div>}
             </div>
-            <section className="panel achievement-history-panel achievement-recent-panel">
-              <div className="achievement-panel-title"><div><span className="leadership-label">PERSONAL SOLVE LOG</span><h2>Lượt giải của bạn</h2><p className="muted">Các lượt giải đã lưu, mới nhất ở trên. Chọn một lượt để xem scramble và chi tiết.</p></div><span className="club-count">{solves.length} lượt</span></div>
-              {solves.length===0?<div className="achievement-chart-empty">Chưa có lượt giải nào trong lịch sử cá nhân. Sau khi bấm giờ, nhấn “Lưu lượt giải” để thêm kết quả tại đây.</div>:
-                <div className="achievement-recent-list">{solves.slice(0,8).map((row,index)=><button className="achievement-recent-row" key={row.id} onClick={()=>setSelectedSolve(row)}>
-                  <span className="achievement-recent-index">{solves.length-index}</span>
-                  <span className="achievement-recent-main"><strong>{puzzleLabel(row.puzzle_type)}</strong><small>{new Date(row.solved_at).toLocaleString("vi-VN")}</small></span>
-                  <strong className="achievement-recent-time">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</strong>
-                  <span className="achievement-recent-detail">Chi tiết →</span>
-                </button>)}</div>}
-              {solves.length>8&&<button className="secondary achievement-history-more" onClick={()=>{setHistoryType("3x3");setTab("history");}}>Mở toàn bộ lịch sử　→</button>}
-            </section>
+
             <div className="panel achievement-best-panel"><div><h2>Kỷ lục trung bình 3×3</h2><p className="muted">Best Ao5/Ao12 trên tất cả nhóm lượt giải 3×3 đã lưu</p></div><div className="achievement-best-values"><span><small>Best Ao5</small><strong>{formatTime(bestAo5)}</strong></span><span><small>Best Ao12</small><strong>{formatTime(bestAo12)}</strong></span></div></div>
           </div>:
           tab==="history"?<section className="panel achievement-history-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">PUZZLE-SPECIFIC HISTORY</span><h2>Lịch sử giải theo loại Rubik</h2><p className="muted">Mỗi loại Rubik có một danh sách lịch sử riêng.</p></div></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">PUZZLE-SPECIFIC HISTORY</span><h2>Lịch sử đã giải</h2><p className="muted">Mỗi loại Rubik có danh sách riêng. Chọn một kết quả để xem scramble, hoặc xóa riêng lượt giải.</p></div></div>
             <div className="history-puzzle-tabs">{puzzleTypes.map(item=><button className={historyType===item.id?"active":""} key={item.id} onClick={()=>setHistoryType(item.id)}>{item.label}</button>)}</div>
             <div className="achievement-panel-title"><strong>{puzzleLabel(historyType)}</strong><span className="club-count">{historySolves.length} lượt</span></div>
             {historySolves.length===0?<div className="achievement-chart-empty">Chưa có lượt {puzzleLabel(historyType)} nào được lưu.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>#</th><th>Thời gian</th><th>Kết quả</th><th>Phạt</th><th>Ghi chú</th><th>Chi tiết</th></tr></thead><tbody>{historySolves.map((row,index)=><tr key={row.id}><td>{historySolves.length-index}</td><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td>{row.note||"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
+              <div className="achievement-recent-list">{historySolves.map((row,index)=><div className="achievement-recent-row" key={row.id}>
+                <button type="button" className="achievement-recent-open" onClick={()=>setSelectedSolve(row)}>
+                  <span className="achievement-recent-index">{historySolves.length-index}</span>
+                  <span className="achievement-recent-main"><strong>{puzzleLabel(row.puzzle_type)}</strong><small>{new Date(row.solved_at).toLocaleString("vi-VN")} · {row.note?.trim()||"Không có ghi chú"}</small></span>
+                  <strong className="achievement-recent-time">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</strong>
+                  <span className="achievement-recent-detail">Chi tiết →</span>
+                </button>
+                <button type="button" className="achievement-recent-delete" title="Xóa thành tích này" aria-label={"Xóa thành tích "+(index+1)} onClick={()=>void deleteSolve(row)} disabled={busy}><Trash2 size={16}/></button>
+              </div>)}</div>}
           </section>:
           tab==="all"?<section className="panel achievement-history-panel">
             <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Khu vực dành cho Leader và Head Speedcuber, gồm tất cả loại Rubik.</p></div><span className="club-count">{allHistory.length} lượt</span></div>
