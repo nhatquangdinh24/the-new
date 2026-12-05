@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Menu, X, Shuffle, RotateCcw, LogOut, UserRound } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
-const nav = ["Trang chủ","Hướng dẫn giải","Thông báo","Nhóm chat","Thành tích","Cơ cấu tổ chức"];
+const nav = ["Trang chủ","Hướng dẫn giải","Thông báo","Nhóm chat","Thành tích & BXH","Cơ cấu tổ chức"];
 const methods = [
   {name:"Layer by Layer",sub:"Từng tầng một",level:"Cơ bản",steps:["Dấu cộng trắng","Góc tầng 1","Cạnh tầng 2","Hoàn thiện tầng 3"]},
   {name:"CFOP",sub:"Fridrich – chuẩn speedcubing",level:"Trung cấp",steps:["Cross","F2L","OLL","PLL"]},
@@ -51,14 +51,9 @@ export default function Home(){
     let active=true;
     const loadAccount=async(user:{id:string;email?:string}|null)=>{
       if(!user){if(active)setAccount({loading:false,id:"",username:"",displayName:""});return;}
-      const [profileResult,rolesResult]=await Promise.all([
-        supabase.from("profiles").select("username,display_name,status").eq("id",user.id).maybeSingle(),
-        supabase.from("profile_roles").select("role_id").eq("profile_id",user.id)
-      ]);
+      const {data:profileResult}=await supabase.from("profiles").select("username,display_name").eq("id",user.id).maybeSingle();
       if(!active)return;
-      const roles=(rolesResult.data??[]).map((row:{role_id:string})=>row.role_id);
-      const roleLabel=roles.includes("leader")?"Leader · Toàn quyền":roles.length===0||roles.includes("unclassified")?"Thành viên":roles.join(", ");
-      setAccount({loading:false,id:user.id,email:user.email??"",displayName:profileResult.data?.display_name??user.email??"Thành viên",roleLabel});
+      setAccount({loading:false,id:user.id,username:profileResult?.username??"",displayName:profileResult?.display_name??"Thành viên"});
     };
     void supabase.auth.getSession().then(({data})=>loadAccount(data.session?.user??null));
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{
