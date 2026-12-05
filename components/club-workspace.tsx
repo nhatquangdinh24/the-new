@@ -77,6 +77,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   const canPostAnnouncements = isLeader || roleIds.some(id => roles.some(role => role.id === id && role.department === "media"));
   const canManageFormulas = isLeader || roleIds.includes("solving-guide") || roleIds.includes("head-solving-guide");
   const canManageAllFormulas = isLeader || roleIds.includes("head-solving-guide");
+  const sectionTitle = tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat";
   const selectedStep = steps.find(step => step.id === selectedStepId);
   const selectedMethod = methods.find(method => method.id === selectedStep?.method_id);
   const selectedGen = gens.find(gen => gen.id === selectedGenId);
@@ -352,8 +353,8 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   }
 
   if (authLoading) return <main className="club-page"><section className="club-shell club-loading"><LoaderCircle className="auth-spin"/> Đang kiểm tra phiên đăng nhập...</section></main>;
-  if (!userId) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>Không gian CLB</h1><p>Bạn cần đăng nhập để truy cập khu vực này.</p><Link className="primary auth-action" href="/login">Đăng nhập</Link></section></main>;
-  if (!isApproved) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>Chưa được cấp quyền truy cập</h1><p>Tài khoản của bạn đang ở trạng thái {profileStatus || "chờ duyệt"} hoặc vẫn mang thẻ Chưa phân loại. Vui lòng chờ Leader phê duyệt và phân thẻ chức vụ.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section></main>;
+  if (!userId) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Bạn cần đăng nhập để truy cập khu vực này.</p><Link className="primary auth-action" href="/login">Đăng nhập</Link></section></main>;
+  if (!isApproved) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Tài khoản của bạn đang ở trạng thái {profileStatus || "chờ duyệt"} hoặc vẫn mang thẻ Chưa phân loại. Vui lòng chờ Leader phê duyệt và phân thẻ chức vụ.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section></main>;
 
   return (
     <main className="club-page">
