@@ -148,6 +148,16 @@ function speedBand(ms: number | null | undefined) {
   if(seconds<30)return "Sub 30";
   return "30s+";
 }
+function speedBandClass(ms: number | null | undefined) {
+  if(ms==null)return "sub-unranked";
+  const seconds=ms/1000;
+  if(seconds<10)return "sub-10";
+  if(seconds<15)return "sub-15";
+  if(seconds<20)return "sub-20";
+  if(seconds<25)return "sub-25";
+  if(seconds<30)return "sub-30";
+  return "sub-30-plus";
+}
 function puzzleLabel(type: PuzzleType) { return puzzleTypes.find(item => item.id === type)?.label ?? type; }
 
 export default function AchievementsPage() {
@@ -487,9 +497,9 @@ export default function AchievementsPage() {
               <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
           </section>:
           <section className="panel achievement-ranking-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo Ao5 hiện tại; PB đơn và Ao12 hiển thị để đối chiếu.</p></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo Ao5 hiện tại; PB đơn và Ao12 hiển thị để đối chiếu. Màu tên và nhãn Sub được xác định theo Ao5 3×3 hiện tại.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
             {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Mốc</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className="speed-band">{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Mốc</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
           </section>}
         </>}
       </div>
