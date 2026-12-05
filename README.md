@@ -28,3 +28,16 @@ The seed script creates `admin@thescrambled.local` as the login identity, userna
 - Configure Supabase Storage bucket `club-media` policies before accepting user uploads.
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` in browser code or `NEXT_PUBLIC_*` variables.
 - All privileged actions must be protected by database RLS and server-side authorization, not only by hidden UI controls.
+
+
+## Supabase invitation confirmation
+
+The app includes a click-to-verify page at `/auth/confirm`. Loading the page does not redeem the one-time token. The invited person must press the confirmation button, which then calls Supabase `verifyOtp` with `token_hash` and `type=invite`, followed by setting a password.
+
+**Required Supabase Dashboard update:** In **Authentication → Email Templates**:
+- Replace the **Invite user** template with `supabase/templates/invite.html`.
+- Replace the **Confirm signup** template with `supabase/templates/confirmation.html`.
+
+These templates use `{{ .TokenHash }}` to construct a custom application link instead of placing Supabase's single-use `{{ .ConfirmationURL }}` directly in the email. Some email security scanners prefetch links on receipt, which can consume a single-use verification URL before the recipient clicks it.
+
+The email/password sign-in and sign-up forms now use Supabase Auth. Google sign-in remains disabled in this source until the Google provider is enabled and configured in Supabase.
