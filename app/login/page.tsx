@@ -39,7 +39,7 @@ export default function LoginPage() {
     try {
       if (forgot) {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: \`${window.location.origin}/\`,
+          redirectTo: `${window.location.origin}/`,
         });
         if (resetError) setError(resetError.message);
         else setMessage("Nếu email tồn tại trong hệ thống, Supabase sẽ gửi liên kết đặt lại mật khẩu. Hãy kiểm tra cả hộp thư Spam.");
