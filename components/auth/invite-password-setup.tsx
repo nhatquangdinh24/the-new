@@ -5,52 +5,90 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
-type InviteState = "none" | "checking" | "password" | "saving" | "activating" | "activation_error" | "done" | "error";
+type AuthReturnState =
+  | "none"
+  | "confirming_signup"
+  | "signup_done"
+  | "checking_invite"
+  | "password"
+  | "saving"
+  | "activating"
+  | "activation_error"
+  | "invite_done"
+  | "error";
 
-// This is only a client-side routing check. The Edge Function independently
-// validates both the immutable user ID and email before granting Leader access.
+// The UI uses this email only to decide whether to request the special bootstrap
+// step. The Edge Function independently validates the immutable user ID + email.
 const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
 
 export default function InvitePasswordSetup({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<InviteState>("none");
+  const [state, setState] = useState<AuthReturnState>("none");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // The standard Supabase Invite user email verifies {{ .ConfirmationURL }}
-    // and returns the browser to Site URL with an invite session in the URL hash.
+    // Standard Supabase links return to Site URL with an auth type in the hash.
+    // Read it before creating the browser client, which may consume the hash.
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const isInvite = query.get("type") === "invite" || fragment.get("type") === "invite";
-    if (!isInvite) return;
+    const authType = query.get("type") ?? fragment.get("type");
+
+    const isInvite = authType === "invite";
+    const isSignupConfirmation = authType === "signup";
+
+    if (!isInvite && !isSignupConfirmation) return;
 
     let active = true;
-    setState("checking");
-
-    // Read the invite marker before creating the browser client, so the client
-    // cannot consume/remove the URL fragment before this component sees it.
     const supabase = createClient();
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
-      if (sessionError || !data.session) {
-        setError("Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới.");
+
+    if (isSignupConfirmation) {
+      setState("confirming_signup");
+      void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+        if (!active) return;
+
+        if (sessionError || !data.session) {
+          const description = fragment.get("error_description") ?? query.get("error_description");
+          setError(
+            description
+              ? decodeURIComponent(description.replace(/\+/g, " "))
+              : "Không nhận được phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu gửi lại email xác nhận."
+          );
+          setState("error");
+          return;
+        }
+
+        setEmail(data.session.user.email ?? "");
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setState("signup_done");
+      }).catch(() => {
+        if (!active) return;
+        setError("Không thể hoàn tất xác nhận email. Vui lòng mở lại liên kết trong email hoặc đăng nhập để thử lại.");
         setState("error");
-        return;
-      }
-      setEmail(data.session.user.email ?? "");
-      setState("password");
-    }).catch(() => {
-      if (!active) return;
-      setError("Không thể xác minh phiên mời. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lời mời mới.");
-      setState("error");
-    });
+      });
+    } else {
+      setState("checking_invite");
+      void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+        if (!active) return;
+        if (sessionError || !data.session) {
+          setError("Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới.");
+          setState("error");
+          return;
+        }
+        setEmail(data.session.user.email ?? "");
+        setState("password");
+      }).catch(() => {
+        if (!active) return;
+        setError("Không thể xác minh phiên mời. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lời mời mới.");
+        setState("error");
+      });
+    }
 
     return () => { active = false; };
   }, []);
 
-  function clearInviteUrl() {
+  function clearAuthUrl() {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
 
@@ -72,8 +110,8 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
       return;
     }
 
-    clearInviteUrl();
-    setState("done");
+    clearAuthUrl();
+    setState("invite_done");
   }
 
   async function savePassword(event: FormEvent<HTMLFormElement>) {
@@ -97,31 +135,49 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
       return;
     }
 
-    const confirmedEmail = (data.user?.email ?? email).toLowerCase();
-    if (confirmedEmail === INITIAL_LEADER_EMAIL) {
-      // Keep the traditional Supabase invitation. Only the designated first
-      // Leader receives the separate, server-validated initial role activation.
+    const invitedEmail = (data.user?.email ?? email).toLowerCase();
+    if (invitedEmail === INITIAL_LEADER_EMAIL) {
+      // Only the designated initial Leader enters the privileged bootstrap step.
+      // All other invited accounts remain pending for normal admin approval.
       await activateInitialLeader();
       return;
     }
 
-    // Other invited members keep the normal pending/role-assignment workflow.
-    clearInviteUrl();
-    setState("done");
+    clearAuthUrl();
+    setState("invite_done");
   }
 
   if (state === "none") return <>{children}</>;
+
+  const isSignupReturn = state === "confirming_signup" || state === "signup_done";
 
   return (
     <main className="auth-page">
       <section className="auth-shell panel">
         <Link href="/" className="auth-back">← Về trang chủ</Link>
-        <h1>{state === "done" ? "Hoàn tất lời mời" : "Chấp nhận lời mời"}</h1>
+        <h1>
+          {state === "signup_done"
+            ? "Xác nhận email thành công"
+            : state === "confirming_signup"
+              ? "Đang xác nhận email"
+              : state === "invite_done"
+                ? "Hoàn tất lời mời"
+                : "Chấp nhận lời mời"}
+        </h1>
         <p className="auth-intro">
-          {email ? `Tài khoản được mời: ${email}` : "Bạn đang hoàn tất lời mời tham gia THE SCRAMBLE."}
+          {email
+            ? `Tài khoản: ${email}`
+            : isSignupReturn
+              ? "Bạn đang hoàn tất xác nhận email đăng ký."
+              : "Bạn đang hoàn tất lời mời tham gia THE SCRAMBLE."}
         </p>
 
-        {state === "checking" && <p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang xác minh lời mời...</p>}
+        {(state === "confirming_signup" || state === "checking_invite") && (
+          <p className="auth-progress">
+            <LoaderCircle className="auth-spin" size={19} />
+            {state === "confirming_signup" ? "Đang xác minh email đăng ký..." : "Đang xác minh lời mời..."}
+          </p>
+        )}
 
         {state === "password" && (
           <>
@@ -148,12 +204,18 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
           </>
         )}
 
-        {state === "done" && (
+        {(state === "signup_done" || state === "invite_done") && (
           <>
-            <div className="auth-success"><CheckCircle2 size={20} /> Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng.</div>
+            <div className="auth-success">
+              <CheckCircle2 size={20} />
+              {state === "signup_done"
+                ? "Email đã được xác minh. Tài khoản của bạn đã sẵn sàng; trạng thái thành viên sẽ chờ quản trị viên phê duyệt."
+                : "Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng."}
+            </div>
             <Link className="primary wide auth-action" href="/">Vào website</Link>
           </>
         )}
+
         {state === "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
         {error && state !== "error" && state !== "activation_error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
       </section>
