@@ -436,8 +436,10 @@ export default function AccountPage() {
             </div>
             <div className="account-profile-copy">
               <h2>{displayName || username}</h2><p>@{username} · {status === "approved" ? "Đã được duyệt" : status === "suspended" ? "Đang bị tạm khóa" : "Chờ Leader phê duyệt"}</p>
-              <div className="account-role-chips">{myRoleIds.map(roleId => <span className={roleId === "leader" ? "account-role-chip leader" : "account-role-chip"} key={roleId}>{roles.find(role => role.id === roleId)?.label ?? roleId}</span>)}</div>
-              {myGens.length > 0 && <div className="account-gen-chips">{myGens.map(gen => <span key={gen.id}>{gen.name} · Gen {gen.generation_number}</span>)}</div>}
+              <div className="account-role-chips">
+                {myRoleIds.map(roleId => <span className={roleId === "leader" ? "account-role-chip leader" : "account-role-chip"} key={roleId}>{roles.find(role => role.id === roleId)?.label ?? roleId}</span>)}
+                {myGens.map(gen => <span className="account-role-chip gen" key={gen.id}>{gen.name} · Gen {gen.generation_number}</span>)}
+              </div>
             </div>
           </div>
           {status !== "approved" && <div className="auth-note"><ShieldCheck size={18}/> Tài khoản chưa được duyệt. Khu vực Thông báo và Nhóm chat sẽ mở sau khi Leader phê duyệt và phân thẻ chức vụ/Gen phù hợp.</div>}
@@ -464,8 +466,8 @@ export default function AccountPage() {
         </section>
 
         <section className="panel account-panel">
-          <div className="account-section-heading"><div><span className="leadership-kicker">ACTIVITY</span><h2><History size={21}/> Lịch sử hoạt động</h2></div><span className="club-count">{activities.length} hoạt động</span></div>
-          {activities.length === 0 ? <p className="muted">Chưa có hoạt động nào được ghi nhận.</p> : <div className="account-activity-list">{activities.map(item => <div className="account-activity" key={item.id}><span>{actionLabel(item.action)}</span><time>{formatDate(item.created_at)}</time></div>)}</div>}
+          <div className="account-section-heading"><div><span className="leadership-kicker">ACCOUNT AUDIT LOG</span><h2><History size={21}/> Nhật ký thao tác tài khoản</h2><p>Ghi lại cập nhật hồ sơ và thao tác quản trị liên quan đến tài khoản: cấp/thu hồi thẻ, phân/thu hồi Gen, duyệt, khóa/mở khóa, đổi mật khẩu và bàn giao Leader. Lượt giải được lưu riêng trong Thành tích &amp; BXH.</p></div><span className="club-count">{activities.length} mục</span></div>
+          {activities.length === 0 ? <p className="muted">Chưa có thao tác nào được ghi nhận.</p> : <div className="account-activity-list">{activities.map(item => <div className="account-activity" key={item.id}><div><strong>{actionLabel(item.action)}</strong>{activityDetail(item)&&<small>{activityDetail(item)}</small>}</div><time>{formatDate(item.created_at)}</time></div>)}</div>}
         </section>
 
         {incoming.map(request => <section className="panel account-panel account-incoming" key={request.id}>
@@ -486,13 +488,13 @@ export default function AccountPage() {
               {filteredMembers.map(member => <article className="account-member" key={member.id}>
                 <div className="account-member-main">
                   <div className="account-member-avatar"><UserRound size={20}/></div>
-                  <div className="account-member-info"><strong>{member.display_name} <small>@{member.username}</small></strong><span className={"account-status status-" + member.status}>{member.status === "approved" ? "Đã duyệt" : member.status === "suspended" ? "Đã khóa" : "Chờ duyệt"}</span><div className="account-role-chips">{member.roleIds.map(id => <span key={id} className={id === "leader" ? "account-role-chip leader" : "account-role-chip"}>{roles.find(role => role.id === id)?.label ?? id}</span>)}</div></div>
+                  <div className="account-member-info"><strong>{member.display_name} <small>@{member.username}</small></strong><span className={"account-status status-" + member.status}>{member.status === "approved" ? "Đã duyệt" : member.status === "suspended" ? "Đã khóa" : "Chờ duyệt"}</span><div className="account-role-chips">{member.roleIds.map(id => <span key={id} className={id === "leader" ? "account-role-chip leader" : "account-role-chip"}>{roles.find(role => role.id === id)?.label ?? id}</span>)}</div><div className="account-role-chips">{member.genIds.map(id=>{const gen=allGens.find(item=>item.id===id);return gen?<span className="account-role-chip gen" key={id}>{gen.name} · Gen {gen.generation_number}</span>:null;})}</div></div>
                   <button className="secondary account-manage-toggle" onClick={() => setSelectedMemberId(current => current === member.id ? "" : member.id)}>{selectedMemberId === member.id ? "Thu gọn" : "Quản lý"}</button>
                 </div>
                 {selectedMemberId === member.id && <div className="account-member-editor">
                   <div className="account-editor-row"><strong>Thẻ chức vụ</strong><div className="account-role-chips">{member.roleIds.map(id => <span className="account-role-chip" key={id}>{roles.find(role => role.id === id)?.label ?? id}{id !== "leader" && member.id !== userId && <button title="Thu hồi thẻ" onClick={() => void removeRole(member,id)} disabled={busy}><X size={12}/></button>}</span>)}</div></div>
                   <div className="account-inline-tools"><select value={roleToAdd} onChange={event => setRoleToAdd(event.target.value)}><option value="">Chọn thẻ để cấp...</option>{roles.filter(role => role.id !== "unclassified" && !member.roleIds.includes(role.id)).map(role => <option key={role.id} value={role.id}>{role.label}{role.department ? " · " + role.department : ""}</option>)}</select><button className="secondary" onClick={() => void addRole(member)} disabled={busy || !roleToAdd}><Plus size={15}/> Cấp thẻ</button></div>
-                  <div className="account-editor-row"><strong>Gen được phân công</strong><div className="account-role-chips">{member.genIds.map(id => { const gen = allGens.find(item => item.id === id); return <span className="account-role-chip" key={id}>{gen?.name ?? "Gen"}{member.id !== userId && <button title="Thu hồi Gen" onClick={() => void removeGen(member,id)} disabled={busy}><X size={12}/></button>}</span>; })}</div></div>
+                  <div className="account-editor-row"><strong>Gen được phân công</strong><div className="account-role-chips">{member.genIds.map(id => { const gen = allGens.find(item => item.id === id); return <span className="account-role-chip" key={id}>{gen?.name ?? "Gen"} · Gen {gen?.generation_number ?? ""}{member.id !== userId && <button title="Thu hồi Gen" onClick={() => void removeGen(member,id)} disabled={busy}><X size={12}/></button>}</span>; })}</div></div>
                   <div className="account-inline-tools"><select value={genToAdd} onChange={event => setGenToAdd(event.target.value)}><option value="">Chọn Gen để phân công...</option>{allGens.filter(gen => !member.genIds.includes(gen.id)).map(gen => <option key={gen.id} value={gen.id}>{gen.name} · Gen {gen.generation_number}</option>)}</select><button className="secondary" onClick={() => void addGen(member)} disabled={busy || !genToAdd}><Plus size={15}/> Gán Gen</button></div>
                   <div className="account-actions">
                     {member.status !== "approved" && <button className="primary" onClick={() => void approveMember(member)} disabled={busy || member.roleIds.every(id => id === "unclassified")}><CheckCircle2 size={15}/> Phê duyệt tài khoản</button>}
