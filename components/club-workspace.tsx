@@ -4,19 +4,20 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell, BookOpen, CheckCircle2, CircleAlert, Crown, File, Image as ImageIcon,
-  LoaderCircle, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw,
+  LoaderCircle, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw, Pin, PinOff, Images,
 } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
 type Tab = "announcements" | "formulas" | "chat";
 type Attachment = { path: string; name: string; mimeType: string; size: number; url?: string };
-type Gen = { id: string; name: string; generation_number: number };
+type Gen = { id: string; name: string; generation_number: number; is_archived: boolean };
 type SolveMethod = { id: string; name: string };
 type SolveStep = { id: string; method_id: string; name: string; sort_order: number };
 type Announcement = { id: string; author_id: string; title: string; body: string; attachments: Attachment[]; created_at: string };
 type Comment = { id: string; announcement_id: string; author_id: string; body: string; attachments: Attachment[]; created_at: string };
 type Formula = { id: string; author_id: string; case_name: string; algorithm: string; notes: string; attachments: Attachment[]; created_at: string };
-type ChatMessage = { id: string; author_id: string; gen_id: string; department: "player" | "media"; body: string; attachments: Attachment[]; recalled_at: string | null; created_at: string };
+type ChatMessage = { id: string; author_id: string; gen_id: string; department: "player" | "media"; body: string; attachments: Attachment[]; recalled_at: string | null; created_at: string; is_pinned?: boolean };
+type RoomMediaItem = { id: string; author_id: string; created_at: string; attachments: Attachment[] };
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -28,7 +29,9 @@ function AttachmentList({ items }: { items: Attachment[] }) {
     <a className="club-attachment" href={item.url || "#"} key={item.path} target="_blank" rel="noreferrer">
       {item.mimeType.startsWith("image/") && item.url
         ? <img src={item.url} alt={item.name}/>
-        : <span className="club-attachment-file"><File size={22}/></span>}
+        : item.mimeType.startsWith("video/") && item.url
+          ? <video src={item.url} controls preload="metadata" aria-label={item.name}/>
+          : <span className="club-attachment-file"><File size={22}/></span>}
       <span><strong>{item.name}</strong><small>{Math.max(1, Math.round(item.size / 1024))} KB · Mở/tải tệp</small></span>
     </a>
   ))}</div>;
@@ -54,6 +57,9 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   const [steps, setSteps] = useState<SolveStep[]>([]);
   const [formulas, setFormulas] = useState<Formula[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [pinnedMessageIds, setPinnedMessageIds] = useState<string[]>([]);
+  const [roomMedia, setRoomMedia] = useState<RoomMediaItem[]>([]);
+  const [chatView, setChatView] = useState<"messages" | "media" | "pinned">("messages");
   const [memberNames, setMemberNames] = useState<Record<string, string>>({});
   const [selectedStepId, setSelectedStepId] = useState("");
   const [selectedGenId, setSelectedGenId] = useState("");
@@ -174,7 +180,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     } else setComments([]);
 
     const { data: genRows, error: genError } = await supabase.from("gens")
-      .select("id,name,generation_number").order("generation_number", { ascending: true });
+      .select("id,name,generation_number,is_archived").eq("is_archived", false).order("generation_number", { ascending: true });
     if (genError) setError(genError.message);
     const allGenRows = (genRows ?? []) as Gen[];
     let visibleGens = allGenRows;
