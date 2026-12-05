@@ -2,12 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "../../../lib/supabase";
 
 type Stage = "ready" | "verifying" | "password" | "saving" | "activating" | "activation_error" | "done" | "error";
+
+const LEADER_FLOW_KEY = "the-scramble-initial-leader-step";
 
 const INITIAL_LEADER_ID = "354f9507-cce1-49b1-9809-e380a05832ee";
 const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
@@ -23,6 +25,7 @@ export default function ConfirmInvitationClient() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isInitialLeader, setIsInitialLeader] = useState(false);
+  const [resumeChecked, setResumeChecked] = useState(false);
 
   async function activateInitialLeader() {
     setStage("activating");
@@ -41,8 +44,21 @@ export default function ConfirmInvitationClient() {
       return;
     }
 
+    window.sessionStorage.removeItem(LEADER_FLOW_KEY);
     setStage("done");
   }
+
+  useEffect(() => {
+    const savedStep = window.sessionStorage.getItem(LEADER_FLOW_KEY);
+    if (savedStep === "password-needed") {
+      setIsInitialLeader(true);
+      setStage("password");
+    } else if (savedStep === "activation-needed") {
+      setIsInitialLeader(true);
+      void activateInitialLeader();
+    }
+    setResumeChecked(true);
+  }, []);
 
   async function acceptInvitation() {
     if (!tokenHash || !otpType) {
@@ -65,10 +81,12 @@ export default function ConfirmInvitationClient() {
     }
 
     const verifiedUser = verifyData.user;
-    setIsInitialLeader(
-      verifiedUser?.id === INITIAL_LEADER_ID &&
-      verifiedUser.email?.toLowerCase() === INITIAL_LEADER_EMAIL,
-    );
+    const isLeader = verifiedUser?.id === INITIAL_LEADER_ID &&
+      verifiedUser.email?.toLowerCase() === INITIAL_LEADER_EMAIL;
+    setIsInitialLeader(isLeader);
+    if (isLeader && otpType === "invite") {
+      window.sessionStorage.setItem(LEADER_FLOW_KEY, "password-needed");
+    }
 
     // Remove the one-time token from the visible URL after it has been redeemed.
     window.history.replaceState({}, document.title, "/auth/confirm?accepted=1");
@@ -91,6 +109,7 @@ export default function ConfirmInvitationClient() {
     }
 
     if (isInitialLeader) {
+      window.sessionStorage.setItem(LEADER_FLOW_KEY, "activation-needed");
       await activateInitialLeader();
       return;
     }
@@ -114,6 +133,10 @@ export default function ConfirmInvitationClient() {
       : otpType === "email"
         ? "Xác nhận địa chỉ email để hoàn tất đăng ký THE SCRAMBLE."
         : "Bạn đang được mời tham gia cộng đồng The Scrambled.";
+
+  if (!resumeChecked) {
+    return <main className="auth-page"><section className="auth-shell panel"><p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang kiểm tra trạng thái xác nhận...</p></section></main>;
+  }
 
   return (
     <main className="auth-page">
