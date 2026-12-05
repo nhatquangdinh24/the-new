@@ -465,10 +465,7 @@ export default function AccountPage() {
           </form>
         </section>
 
-        <section className="panel account-panel">
-          <div className="account-section-heading"><div><span className="leadership-kicker">ACCOUNT AUDIT LOG</span><h2><History size={21}/> Nhật ký thao tác tài khoản</h2><p>Ghi lại cập nhật hồ sơ và thao tác quản trị liên quan đến tài khoản: cấp/thu hồi thẻ, phân/thu hồi Gen, duyệt, khóa/mở khóa, đổi mật khẩu và bàn giao Leader. Lượt giải được lưu riêng trong Thành tích &amp; BXH.</p></div><span className="club-count">{activities.length} mục</span></div>
-          {activities.length === 0 ? <p className="muted">Chưa có thao tác nào được ghi nhận.</p> : <div className="account-activity-list">{activities.map(item => <div className="account-activity" key={item.id}><div><strong>{actionLabel(item.action)}</strong>{activityDetail(item)&&<small>{activityDetail(item)}</small>}</div><time>{formatDate(item.created_at)}</time></div>)}</div>}
-        </section>
+        
 
         {incoming.map(request => <section className="panel account-panel account-incoming" key={request.id}>
           <span className="leadership-label">LEADER SUCCESSION</span><h2><Crown size={22}/> Bạn được đề cử làm Leader kế nhiệm</h2>
