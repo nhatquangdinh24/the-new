@@ -112,7 +112,7 @@ export default function LoginPage() {
     setError("");
     const { error: oauthError } = await createClient().auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: \`${window.location.origin}/\` },
+      options: { redirectTo: `${window.location.origin}/` },
     });
     if (oauthError) {
       setError(oauthError.message);
