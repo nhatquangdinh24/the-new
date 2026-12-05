@@ -483,18 +483,39 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
               <div className="club-room-note"><ShieldCheck size={17}/> {isLeader ? "Leader truy cập được mọi Gen và mọi ban." : "Bạn chỉ thấy tin nhắn thuộc Gen được gán và ban mà bạn có thẻ chức vụ."}</div>
             </aside>
             <div className="club-chat-main panel">
-              <div className="club-chat-title"><div><strong>{selectedGen?.name??"Gen"} · {department==="player"?"Player":"Media"}</strong><small>{messages.length} tin nhắn</small></div><button className="secondary club-icon-button" onClick={()=>void loadMessages()} title="Tải lại"><RefreshCw size={16}/></button></div>
-              <div className="club-chat-messages">
-                {messages.length===0 ? <div className="club-chat-empty">Chưa có tin nhắn. Hãy bắt đầu cuộc trò chuyện.</div> : messages.map(message=><article className={message.author_id===userId?"club-message own":"club-message"} key={message.id}>
-                  <div><strong>{message.author_id===userId ? displayName : memberNames[message.author_id]||"Thành viên"}</strong><time>{formatDate(message.created_at)}</time></div>
-                  {message.recalled_at ? <p className="club-recalled">Tin nhắn đã thu hồi</p> : <>{message.body && <p>{message.body}</p>}<AttachmentList items={message.attachments}/>{(isLeader || (message.author_id===userId && Date.now()-new Date(message.created_at).getTime()<=86400000)) && <button className="club-recall" onClick={()=>void recallMessage(message)} disabled={busy}><RotateCcw size={13}/> Thu hồi</button>}</>}
-                </article>)}
+              <div className="club-chat-title"><div><strong>{selectedGen?.name??"Gen"} · {department==="player"?"Player":"Media"}</strong><small>{messages.length} tin nhắn · {pinnedMessageIds.length} tin ghim</small></div><button className="secondary club-icon-button" onClick={()=>{void loadMessages();if(chatView==="media")void loadRoomMedia();}} title="Tải lại"><RefreshCw size={16}/></button></div>
+              <div className="club-chat-view-tabs">
+                <button className={chatView==="messages"?"active":""} onClick={()=>setChatView("messages")}><MessageCircle size={15}/> Tin nhắn</button>
+                <button className={chatView==="media"?"active":""} onClick={()=>setChatView("media")}><Images size={15}/> Ảnh &amp; tệp đã gửi</button>
+                <button className={chatView==="pinned"?"active":""} onClick={()=>setChatView("pinned")}><Pin size={15}/> Tin đã ghim ({pinnedMessageIds.length})</button>
               </div>
-              <form className="club-chat-compose" onSubmit={sendMessage}>
-                <textarea value={chatBody} onChange={event=>setChatBody(event.target.value)} rows={2} placeholder="Nhập tin nhắn..."/>
-                <label className="club-file-label compact"><Paperclip size={15}/> Đính kèm<input type="file" multiple onChange={event=>setChatFiles(Array.from(event.target.files??[]))}/><small>{chatFiles.map(file=>file.name).join(", ")}</small></label>
-                <button className="primary" type="submit" disabled={busy || (!chatBody.trim() && chatFiles.length===0)}><Send size={17}/> Gửi</button>
-              </form>
+              {chatView==="messages"&&<>
+                <div className="club-chat-messages">
+                  {messages.length===0 ? <div className="club-chat-empty">Chưa có tin nhắn. Hãy bắt đầu cuộc trò chuyện.</div> : messages.map(message=><article className={(message.author_id===userId?"club-message own":"club-message")+(message.is_pinned?" pinned":"")} key={message.id}>
+                    <div className="club-message-meta"><strong>{message.author_id===userId ? displayName : memberNames[message.author_id]||"Thành viên"}</strong><time>{formatDate(message.created_at)}</time>{message.is_pinned&&<span className="club-pinned-label"><Pin size={12}/> Đã ghim</span>}</div>
+                    {message.recalled_at ? <p className="club-recalled">Tin nhắn đã thu hồi</p> : <>{message.body && <p>{message.body}</p>}<AttachmentList items={message.attachments}/><div className="club-message-actions"><button className="club-pin-action" onClick={()=>void toggleMessagePin(message)} disabled={busy}>{message.is_pinned?<PinOff size={13}/>:<Pin size={13}/>} {message.is_pinned?"Bỏ ghim":"Ghim tin nhắn"}</button>{(isLeader || (message.author_id===userId && Date.now()-new Date(message.created_at).getTime()<=86400000)) && <button className="club-recall" onClick={()=>void recallMessage(message)} disabled={busy}><RotateCcw size={13}/> Thu hồi</button>}</div></>}
+                  </article>)}
+                </div>
+                <form className="club-chat-compose" onSubmit={sendMessage}>
+                  <textarea value={chatBody} onChange={event=>setChatBody(event.target.value)} rows={2} placeholder="Nhập tin nhắn..."/>
+                  <label className="club-file-label compact"><Paperclip size={15}/> Đính kèm<input type="file" multiple onChange={event=>setChatFiles(Array.from(event.target.files??[]))}/><small>{chatFiles.map(file=>file.name).join(", ")}</small></label>
+                  <button className="primary" type="submit" disabled={busy || (!chatBody.trim() && chatFiles.length===0)}><Send size={17}/> Gửi</button>
+                </form>
+              </>}
+              {chatView==="media"&&<div className="club-room-media">
+                <div className="club-room-media-heading"><strong>Kho ảnh, video và tệp của {selectedGen?.name??"phòng Gen"}</strong><span>{roomMedia.reduce((sum,row)=>sum+row.attachments.length,0)} tệp</span></div>
+                {roomMedia.length===0?<div className="club-chat-empty">Phòng này chưa có ảnh, video hoặc tệp được gửi.</div>:roomMedia.map(row=><article className="club-room-media-group" key={row.id}>
+                  <div className="club-room-media-meta"><strong>{row.author_id===userId?displayName:memberNames[row.author_id]||"Thành viên"}</strong><time>{formatDate(row.created_at)}</time></div>
+                  <AttachmentList items={row.attachments}/>
+                  <button className="club-view-message" onClick={()=>setChatView("messages")}>Trở lại tin nhắn</button>
+                </article>)}
+              </div>}
+              {chatView==="pinned"&&<div className="club-chat-messages club-pinned-messages">
+                {messages.filter(message=>pinnedMessageIds.includes(message.id)).length===0?<div className="club-chat-empty">Phòng chat chưa có tin nhắn được ghim.</div>:messages.filter(message=>pinnedMessageIds.includes(message.id)).map(message=><article className="club-message pinned" key={message.id}>
+                  <div className="club-message-meta"><strong>{message.author_id===userId?displayName:memberNames[message.author_id]||"Thành viên"}</strong><time>{formatDate(message.created_at)}</time><span className="club-pinned-label"><Pin size={12}/> Đã ghim</span></div>
+                  {message.recalled_at?<p className="club-recalled">Tin nhắn đã thu hồi</p>:<>{message.body&&<p>{message.body}</p>}<AttachmentList items={message.attachments}/><button className="club-pin-action" onClick={()=>void toggleMessagePin(message)} disabled={busy}><PinOff size={13}/> Bỏ ghim</button></>}
+                </article>)}
+              </div>}
             </div>
           </div>}
         </section>}
