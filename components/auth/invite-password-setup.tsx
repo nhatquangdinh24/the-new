@@ -5,7 +5,11 @@ import Link from "next/link";
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
-type InviteState = "none" | "checking" | "password" | "saving" | "done" | "error";
+type InviteState = "none" | "checking" | "password" | "saving" | "activating" | "activation_error" | "done" | "error";
+
+// This is only a client-side routing check. The Edge Function independently
+// validates both the immutable user ID and email before granting Leader access.
+const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
 
 export default function InvitePasswordSetup({ children }: { children: ReactNode }) {
   const [state, setState] = useState<InviteState>("none");
@@ -25,7 +29,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
     let active = true;
     setState("checking");
 
-    // Create the browser client only after reading the invite marker so it
+    // Read the invite marker before creating the browser client, so the client
     // cannot consume/remove the URL fragment before this component sees it.
     const supabase = createClient();
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
@@ -46,6 +50,32 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
     return () => { active = false; };
   }, []);
 
+  function clearInviteUrl() {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
+  async function activateInitialLeader() {
+    setState("activating");
+    setError("");
+
+    const { data, error: activationError } = await createClient()
+      .functions.invoke("finalize-initial-leader");
+
+    if (activationError) {
+      setError(`Mật khẩu đã được lưu, nhưng chưa kích hoạt được quyền Leader: ${activationError.message}. Hãy thử lại hoặc liên hệ quản trị viên.`);
+      setState("activation_error");
+      return;
+    }
+    if (!data?.success || data?.role !== "leader") {
+      setError(data?.error || "Mật khẩu đã được lưu, nhưng Supabase chưa xác nhận việc kích hoạt quyền Leader.");
+      setState("activation_error");
+      return;
+    }
+
+    clearInviteUrl();
+    setState("done");
+  }
+
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -60,15 +90,23 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
     }
 
     setState("saving");
-    const { error: updateError } = await createClient().auth.updateUser({ password });
+    const { data, error: updateError } = await createClient().auth.updateUser({ password });
     if (updateError) {
       setError(`Không thể thiết lập mật khẩu: ${updateError.message}`);
       setState("password");
       return;
     }
 
-    // Supabase keeps the verified session; clear the one-time URL hash.
-    window.history.replaceState({}, document.title, window.location.pathname);
+    const confirmedEmail = (data.user?.email ?? email).toLowerCase();
+    if (confirmedEmail === INITIAL_LEADER_EMAIL) {
+      // Keep the traditional Supabase invitation. Only the designated first
+      // Leader receives the separate, server-validated initial role activation.
+      await activateInitialLeader();
+      return;
+    }
+
+    // Other invited members keep the normal pending/role-assignment workflow.
+    clearInviteUrl();
     setState("done");
   }
 
@@ -96,7 +134,20 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
           </>
         )}
 
-        {state === "saving" && <p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang lưu mật khẩu...</p>}
+        {(state === "saving" || state === "activating") && (
+          <p className="auth-progress">
+            <LoaderCircle className="auth-spin" size={19} />
+            {state === "saving" ? "Đang lưu mật khẩu..." : "Đang hoàn tất quyền Leader..."}
+          </p>
+        )}
+
+        {state === "activation_error" && (
+          <>
+            <div className="auth-error"><CircleAlert size={19} /> {error}</div>
+            <button className="primary wide auth-action" type="button" onClick={activateInitialLeader}>Thử kích hoạt lại</button>
+          </>
+        )}
+
         {state === "done" && (
           <>
             <div className="auth-success"><CheckCircle2 size={20} /> Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng.</div>
@@ -104,7 +155,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
           </>
         )}
         {state === "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
-        {error && state !== "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
+        {error && state !== "error" && state !== "activation_error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
       </section>
     </main>
   );
