@@ -21,6 +21,7 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState("");
   const [account, setAccount] = useState<{ loading: boolean; id: string; username: string }>({
     loading: true, id: "", username: "",
   });
@@ -49,7 +50,6 @@ export default function SiteHeader() {
 
   if (pathname === "/login") return null;
 
-  const [activeTab, setActiveTab] = useState("");
   useEffect(() => {
     const update = () => setActiveTab(new URLSearchParams(window.location.search).get("tab") ?? "");
     update();
@@ -87,7 +87,7 @@ export default function SiteHeader() {
       <nav className={menuOpen ? "nav open" : "nav"} aria-label="Điều hướng chính">
         {items.map(item => (
           <Link key={item.href} href={item.href} className={isActive(item) ? "active" : ""}
-            onClick={() => setMenuOpen(false)}>{item.label}</Link>
+            onClick={() => { setMenuOpen(false); if (item.href === "/club?tab=chat") setActiveTab("chat"); else if (item.href === "/club?tab=announcements") setActiveTab("announcements"); }}>{item.label}</Link>
         ))}
       </nav>
       {account.loading ? <button className="primary login-btn" disabled>...</button> :
