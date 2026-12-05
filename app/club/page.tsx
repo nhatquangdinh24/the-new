@@ -34,9 +34,9 @@ function AttachmentList({ items }: { items: Attachment[] }) {
   ))}</div>;
 }
 
-export default function ClubWorkspacePage() {
+export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   const supabase = useMemo(() => createClient(), []);
-  const [tab, setTab] = useState<Tab>("announcements");
+  const tab = initialTab;
   const [authLoading, setAuthLoading] = useState(true);
   const [dataLoading, setDataLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -80,21 +80,6 @@ export default function ClubWorkspacePage() {
   const selectedStep = steps.find(step => step.id === selectedStepId);
   const selectedMethod = methods.find(method => method.id === selectedStep?.method_id);
   const selectedGen = gens.find(gen => gen.id === selectedGenId);
-
-  useEffect(() => {
-    const applyTab = (requested: string | null) => {
-      if (requested === "formulas" || requested === "chat" || requested === "announcements") setTab(requested);
-    };
-    const syncFromUrl = () => applyTab(new URLSearchParams(window.location.search).get("tab"));
-    const syncFromNavigation = (event: Event) => applyTab((event as CustomEvent<string>).detail);
-    syncFromUrl();
-    window.addEventListener("popstate", syncFromUrl);
-    window.addEventListener("the-scrambled:club-tab", syncFromNavigation);
-    return () => {
-      window.removeEventListener("popstate", syncFromUrl);
-      window.removeEventListener("the-scrambled:club-tab", syncFromNavigation);
-    };
-  }, []);
 
   const signAttachments = useCallback(async (input: unknown): Promise<Attachment[]> => {
     const rows = Array.isArray(input) ? input as Attachment[] : [];
@@ -376,12 +361,6 @@ export default function ClubWorkspacePage() {
         </header>
         {error && <div className="auth-error"><CircleAlert size={18}/>{error}</div>}
         {success && <div className="auth-success"><CheckCircle2 size={18}/>{success}</div>}
-        <nav className="club-tabs" aria-label="Khu vực CLB">
-          <button className={tab === "announcements" ? "active" : ""} onClick={() => setTab("announcements")}><Bell size={17}/> Thông báo</button>
-          <button className={tab === "formulas" ? "active" : ""} onClick={() => setTab("formulas")}><BookOpen size={17}/> Công thức</button>
-          <button className={tab === "chat" ? "active" : ""} onClick={() => setTab("chat")}><MessageCircle size={17}/> Nhóm chat</button>
-          <button className="club-refresh" onClick={() => tab === "chat" ? void loadMessages() : tab === "formulas" ? void loadFormulas() : void refreshWorkspace()} disabled={dataLoading}><RefreshCw size={15}/> Làm mới</button>
-        </nav>
 
         {tab === "announcements" && <section className="club-section">
           <div className="club-section-heading"><div><span className="leadership-kicker">CLUB NEWS</span><h2>Thông báo toàn CLB</h2><p>Thành viên xem và thảo luận; Media và Leader có thể đăng/xóa.</p></div><span className="club-count">{announcements.length} bài đăng</span></div>
@@ -455,4 +434,8 @@ export default function ClubWorkspacePage() {
       </div>
     </main>
   );
+}
+
+export default function ClubWorkspaceDefaultPage() {
+  return <ClubWorkspacePage initialTab="announcements" />;
 }
