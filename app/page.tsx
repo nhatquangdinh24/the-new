@@ -103,7 +103,7 @@ export default function Home(){
       page==="Thành tích & BXH"?<div className="panel"><h2>Bảng xếp hạng</h2><p className="muted">Bảng xếp hạng sử dụng dữ liệu lượt giải thực tế.</p><Link className="primary" href="/achievements">Mở Thành tích &amp; BXH　→</Link></div>:
       <div className="panel"><h2>{page==="Diễn đàn"?"Thông báo & thảo luận":"Thành viên cốt lõi"}</h2><p className="muted">{page==="Cơ cấu tổ chức"?"Xem cơ chế bàn giao quyền điều hành và lịch sử các nhiệm kỳ Leader của The Scrambled.":"Nội dung sẽ được hiển thị theo quyền thành viên sau khi đăng nhập."}</p>{page==="Cơ cấu tổ chức"&&<Link className="primary leadership-link" href="/account">Quản lý tài khoản & nhân sự　→</Link>}</div>}
     </section>}
-    <footer><div className="footer-brand"><Image src="/club-logo.webp" alt="" width={54} height={54}/><span><b>The Scrambled</b><small>CLB Rubik THPT Nguyễn Thượng Hiền</small></span></div><a href="https://www.facebook.com/profile.php?id=61595983403044" target="_blank" rel="noreferrer">Liên hệ chúng tôi tại <strong>Fanpage Facebook chính thức</strong>　→</a><small>© 2026 The Scrambled · THPT Nguyễn Thượng Hiền</small></footer>
+    
 
   </main>;
 }
