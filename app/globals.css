@@ -86,3 +86,52 @@
 .auth-spin{animation:auth-spin 1s linear infinite;flex:0 0 auto}
 @keyframes auth-spin{to{transform:rotate(360deg)}}
 
+
+/* Leader succession workspace */
+.leadership-page{min-height:100svh;padding:42px 18px 90px;background:radial-gradient(ellipse at 50% 0%,#1b2740 0%,var(--bg) 58%)}
+.leadership-shell{width:min(900px,100%);margin:0 auto}
+.leadership-loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:180px}
+.leadership-heading{padding:34px 0 28px}
+.leadership-kicker,.leadership-label{display:block;color:#86a5ff;font-size:11px;letter-spacing:1.8px;font-weight:800}
+.leadership-heading h1{display:flex;align-items:center;gap:14px;font-size:clamp(30px,5vw,44px);letter-spacing:-1.2px;margin:14px 0 8px}
+.leadership-heading h1 svg{color:#f5c76a;flex:0 0 auto}
+.leadership-heading>p,.leadership-panel>p{color:var(--muted);line-height:1.75}
+.leadership-panel{margin:18px 0;padding:clamp(22px,4vw,34px)}
+.leadership-current{display:flex;align-items:center;gap:20px}
+.leadership-current-icon{height:58px;width:58px;border-radius:18px;background:#3a3020;color:#f5c76a;display:grid;place-items:center;flex:0 0 auto}
+.leadership-current h2{font-size:25px;margin:7px 0 4px}
+.leadership-current p{margin:0;color:var(--muted);line-height:1.65}
+.leadership-section-title{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:20px}
+.leadership-section-title h2{display:flex;align-items:center;gap:10px;font-size:24px;margin:7px 0 0}
+.leadership-pill,.leadership-count{display:inline-flex;align-items:center;gap:7px;border:1px solid #3b4c6a;background:#202b40;color:#cbd9fa;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;white-space:nowrap}
+.leadership-form{display:grid;gap:18px}
+.leadership-form label{display:block;color:#dce3f1;font-size:14px;font-weight:700}
+.leadership-form select,.leadership-form textarea{display:block;width:100%;margin-top:9px;border:1px solid #3a465b;border-radius:13px;background:#151d2b;color:#f5f7fb;padding:14px;font:inherit;outline:none}
+.leadership-form select:focus,.leadership-form textarea:focus{border-color:#7899f2;box-shadow:0 0 0 3px #7899f21f}
+.leadership-form textarea{resize:vertical}
+.leadership-warning{display:flex;gap:11px;align-items:flex-start;background:#202b40;border:1px solid #3b4c6a;border-radius:13px;padding:14px;color:#cbd9fa;font-size:13px;line-height:1.6}
+.leadership-warning svg{flex:0 0 auto}
+.leadership-warning+.auth-action{max-width:260px}
+.leadership-empty,.leadership-pending{padding:22px;border:1px dashed #46536a;border-radius:16px;background:#121a28}
+.leadership-empty{text-align:center}
+.leadership-empty>svg{color:#8da9ef}
+.leadership-empty h3,.leadership-pending h3{margin:10px 0 6px}
+.leadership-empty p,.leadership-pending p,.leadership-pending small{color:var(--muted);line-height:1.65}
+.leadership-pending .secondary{margin-top:16px}
+.leadership-incoming{border-color:#53699a}
+.leadership-incoming h2{font-size:25px;margin:10px 0}
+.leadership-message{margin:14px 0;padding:14px 17px;background:#121a28;border-left:3px solid #86a5ff;border-radius:0 12px 12px 0;color:#e4eaff}
+.leadership-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:18px}
+.leadership-actions button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 17px}
+.leadership-history{display:grid}
+.leadership-history-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px 0;border-top:1px solid var(--line)}
+.leadership-history-icon{width:36px;height:36px;border-radius:12px;background:#202b40;color:#9bb4f5;display:grid;place-items:center}
+.leadership-history-content{min-width:0;display:grid;gap:5px}
+.leadership-history-content strong{font-size:14px;overflow-wrap:anywhere}
+.leadership-history-content strong span{color:#86a5ff;padding:0 5px}
+.leadership-history-content small{color:var(--muted);font-size:12px}
+.leadership-status{font-size:11px;font-weight:700;border-radius:999px;padding:7px 10px;background:#283141;color:#c9d2df;text-align:center}
+.status-completed{background:#183629;color:#baf1ce}.status-rejected{background:#38252b;color:#ffc8c8}.status-cancelled{background:#2c3039;color:#c3cad5}
+.leadership-account{color:#758198;text-align:center;font-size:12px;padding-top:12px;overflow-wrap:anywhere}
+.leadership-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;margin-top:18px;padding:13px 18px;border-radius:13px}
+@media(max-width:650px){.leadership-page{padding:25px 14px 65px}.leadership-heading{padding:25px 0}.leadership-current{align-items:flex-start}.leadership-current h2{font-size:21px}.leadership-section-title{align-items:flex-start;flex-direction:column}.leadership-history-row{grid-template-columns:34px minmax(0,1fr);}.leadership-status{grid-column:2;justify-self:start}.leadership-actions{flex-direction:column}.leadership-actions button{justify-content:center}.leadership-warning+.auth-action{max-width:none}}
