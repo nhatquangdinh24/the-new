@@ -65,7 +65,7 @@ export default function GuidePage() {
               <div className="guide-formula-list">{formulas.map((formula,index) => <article className="guide-formula" key={index}>
                 <h4>{formula.case_name}</h4><code>{formula.algorithm}</code>{formula.notes && <p>{formula.notes}</p>}
               </article>)}</div>}
-            <Link className="secondary guide-manage-link" href="/club?tab=formulas">Mở kho công thức</Link>
+            <Link className="secondary guide-manage-link" href="/formulas">Mở kho công thức</Link>
           </section> :
           <div className="guide-method-grid">
             {methods.map(method => <section className="panel guide-method" key={method.id}>
