@@ -7,7 +7,10 @@ import { useSearchParams } from "next/navigation";
 import { CheckCircle2, CircleAlert, LoaderCircle, ShieldCheck } from "lucide-react";
 import { createClient } from "../../../lib/supabase";
 
-type Stage = "ready" | "verifying" | "password" | "saving" | "done" | "error";
+type Stage = "ready" | "verifying" | "password" | "saving" | "activating" | "activation_error" | "done" | "error";
+
+const INITIAL_LEADER_ID = "354f9507-cce1-49b1-9809-e380a05832ee";
+const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
 
 export default function ConfirmInvitationClient() {
   const params = useSearchParams();
@@ -19,6 +22,27 @@ export default function ConfirmInvitationClient() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [isInitialLeader, setIsInitialLeader] = useState(false);
+
+  async function activateInitialLeader() {
+    setStage("activating");
+    setError("");
+    const supabase = createClient();
+    const { data, error: activationError } = await supabase.functions.invoke("finalize-initial-leader");
+
+    if (activationError) {
+      setError(activationError.message || "Không thể kích hoạt quyền Leader.");
+      setStage("activation_error");
+      return;
+    }
+    if (!data?.success || data?.role !== "leader") {
+      setError(data?.error || "Supabase chưa xác nhận việc kích hoạt quyền Leader.");
+      setStage("activation_error");
+      return;
+    }
+
+    setStage("done");
+  }
 
   async function acceptInvitation() {
     if (!tokenHash || !otpType) {
@@ -30,7 +54,7 @@ export default function ConfirmInvitationClient() {
     setStage("verifying");
     setError("");
     const supabase = createClient();
-    const { error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
+    const { data: verifyData, error: verifyError } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: otpType });
 
     if (verifyError) {
       setError(verifyError.message.includes("expired") || verifyError.message.includes("invalid")
@@ -39,6 +63,12 @@ export default function ConfirmInvitationClient() {
       setStage("error");
       return;
     }
+
+    const verifiedUser = verifyData.user;
+    setIsInitialLeader(
+      verifiedUser?.id === INITIAL_LEADER_ID &&
+      verifiedUser.email?.toLowerCase() === INITIAL_LEADER_EMAIL,
+    );
 
     // Remove the one-time token from the visible URL after it has been redeemed.
     window.history.replaceState({}, document.title, "/auth/confirm?accepted=1");
@@ -59,18 +89,39 @@ export default function ConfirmInvitationClient() {
       setStage("password");
       return;
     }
+
+    if (isInitialLeader) {
+      await activateInitialLeader();
+      return;
+    }
     setStage("done");
   }
+
+  const title = stage === "done"
+    ? "Hoàn tất tài khoản"
+    : stage === "activation_error"
+      ? "Cần hoàn tất kích hoạt"
+      : otpType === "email"
+        ? "Xác nhận email"
+        : "Xác nhận lời mời";
+
+  const intro = stage === "done"
+    ? isInitialLeader
+      ? "Email đã xác nhận, mật khẩu đã lưu và quyền Leader đã được kích hoạt."
+      : "Tài khoản đã được xác nhận và thiết lập mật khẩu."
+    : stage === "activation_error"
+      ? "Mật khẩu đã được lưu. Hệ thống chưa hoàn tất cấp quyền Leader; hãy thử lại bước kích hoạt."
+      : otpType === "email"
+        ? "Xác nhận địa chỉ email để hoàn tất đăng ký THE SCRAMBLE."
+        : "Bạn đang được mời tham gia cộng đồng The Scrambled.";
 
   return (
     <main className="auth-page">
       <section className="auth-shell panel">
         <Link href="/" className="auth-back">← Về trang chủ</Link>
         <Image src="/club-logo.webp" alt="The Scrambled" width={84} height={84} priority />
-        <h1>{stage === "done" ? "Hoàn tất tài khoản" : otpType === "email" ? "Xác nhận email" : "Xác nhận lời mời"}</h1>
-        <p className="auth-intro">
-          {stage === "done" ? "Tài khoản đã được xác nhận và hoàn tất." : otpType === "email" ? "Xác nhận địa chỉ email để hoàn tất đăng ký THE SCRAMBLE." : "Bạn đang được mời tham gia cộng đồng The Scrambled."}
-        </p>
+        <h1>{title}</h1>
+        <p className="auth-intro">{intro}</p>
 
         {stage === "ready" && (
           <>
@@ -86,7 +137,7 @@ export default function ConfirmInvitationClient() {
 
         {stage === "password" && (
           <form onSubmit={savePassword}>
-            <div className="auth-note"><CheckCircle2 size={19} /> Email đã được xác nhận. Hãy tạo mật khẩu cho tài khoản Leader.</div>
+            <div className="auth-note"><CheckCircle2 size={19} /> Email đã được xác nhận. Hãy tạo mật khẩu cho tài khoản của bạn.</div>
             <label>Mật khẩu mới<input type={showPassword ? "text" : "password"} value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Ít nhất 8 ký tự" /></label>
             <label>Nhập lại mật khẩu<input type={showPassword ? "text" : "password"} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Nhập lại mật khẩu" /></label>
             <label className="auth-checkbox"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} /> Hiện mật khẩu</label>
@@ -95,9 +146,21 @@ export default function ConfirmInvitationClient() {
         )}
 
         {stage === "saving" && <p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang lưu mật khẩu an toàn...</p>}
-        {stage === "done" && <><div className="auth-success"><CheckCircle2 size={20} /> Tài khoản đã xác nhận thành công.</div><Link className="primary wide auth-action" href="/login">Đến trang đăng nhập</Link></>}
+        {stage === "activating" && <p className="auth-progress"><LoaderCircle className="auth-spin" size={19} /> Đang hoàn tất quyền Leader...</p>}
+        {stage === "activation_error" && (
+          <>
+            <div className="auth-error"><CircleAlert size={19} /> {error}</div>
+            <button className="primary wide auth-action" type="button" onClick={activateInitialLeader}>Thử kích hoạt lại</button>
+          </>
+        )}
+        {stage === "done" && (
+          <>
+            <div className="auth-success"><CheckCircle2 size={20} /> {isInitialLeader ? "Tài khoản Leader đã sẵn sàng." : "Tài khoản đã sẵn sàng."}</div>
+            <Link className="primary wide auth-action" href="/login">Đến trang đăng nhập</Link>
+          </>
+        )}
         {stage === "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
-        {error && stage !== "error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
+        {error && stage !== "error" && stage !== "activation_error" && <div className="auth-error"><CircleAlert size={19} /> {error}</div>}
       </section>
     </main>
   );
