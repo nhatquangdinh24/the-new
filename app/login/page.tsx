@@ -12,7 +12,6 @@ type AuthMode = "login" | "signup";
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
-  const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -83,7 +82,7 @@ export default function LoginPage() {
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { username: normalizedUsername, display_name: displayName.trim() || normalizedUsername } },
+        options: { data: { username: normalizedUsername, display_name: normalizedUsername } },
       });
 
       if (signUpError) {
@@ -144,9 +143,6 @@ export default function LoginPage() {
           ) : (
             <>
               {!isLogin && <>
-                <label>Tên hiển thị
-                  <input value={displayName} onChange={event => setDisplayName(event.target.value)} autoComplete="name" placeholder="Tên của bạn" required />
-                </label>
                 <label>Username
                   <input value={username} onChange={event => setUsername(event.target.value)} autoComplete="username" placeholder="Ví dụ: cuber_nth" minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" required />
                   <small className="auth-help">3–24 ký tự, chữ không dấu, số hoặc dấu gạch dưới.</small>
