@@ -70,3 +70,19 @@
  .nav button{font-size:11px}
  .login-btn{padding:11px 14px}
 }
+
+
+/* Auth confirmation and Supabase sign-in states */
+.auth-action{margin-top:8px;min-height:48px;display:flex;align-items:center;justify-content:center;gap:9px;text-decoration:none;cursor:pointer}
+.auth-action:disabled{opacity:.6;cursor:not-allowed}
+.auth-note,.auth-success,.auth-error,.auth-progress{display:flex;align-items:flex-start;gap:10px;padding:13px 14px;border-radius:13px;margin:16px 0;text-align:left;font-size:14px;line-height:1.55}
+.auth-note{color:#c9d8ff;background:#24314a;border:1px solid #43577c}
+.auth-success{color:#baf1ce;background:#183629;border:1px solid #2b6d4c}
+.auth-error{color:#ffc8c8;background:#3a2027;border:1px solid #81424d}
+.auth-progress{color:#d7e1ff;align-items:center}
+.auth-home-link{margin-top:18px}
+.auth-checkbox{display:flex!important;align-items:center;gap:9px;font-size:13px!important;font-weight:500!important}
+.auth-checkbox input{width:17px!important;height:17px;margin:0!important;padding:0;border:0;background:transparent;box-shadow:none}
+.auth-spin{animation:auth-spin 1s linear infinite;flex:0 0 auto}
+@keyframes auth-spin{to{transform:rotate(360deg)}}
+
