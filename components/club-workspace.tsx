@@ -401,7 +401,19 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     setBusy(true); setError("");
     const { error: recallError } = await supabase.rpc("recall_chat_message", { p_message_id: message.id });
     if (recallError) setError(recallError.message);
-    else { setSuccess("Đã thu hồi tin nhắn."); await loadMessages(); }
+    else { setSuccess("Đã thu hồi tin nhắn."); await loadMessages(); if(chatView==="media")await loadRoomMedia(); }
+    setBusy(false);
+  }
+
+  async function toggleMessagePin(message: ChatMessage) {
+    if (!selectedGenId || message.recalled_at) return;
+    setBusy(true); setError(""); setSuccess("");
+    const pinned=pinnedMessageIds.includes(message.id);
+    const result = pinned
+      ? await supabase.from("chat_message_pins").delete().eq("message_id",message.id).eq("gen_id",selectedGenId).eq("department",department)
+      : await supabase.from("chat_message_pins").insert({message_id:message.id,gen_id:selectedGenId,department,pinned_by:userId});
+    if(result.error)setError(result.error.message);
+    else {setSuccess(pinned?"Đã bỏ ghim tin nhắn.":"Đã ghim tin nhắn trong phòng này.");await loadMessages();}
     setBusy(false);
   }
 
