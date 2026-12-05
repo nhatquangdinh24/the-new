@@ -7,7 +7,7 @@ import { createClient } from "../../lib/supabase";
 
 type AuthReturnState =
   | "none"
-  | "checking_return"
+  | "checking_signup"
   | "signup_done"
   | "checking_invite"
   | "password"
@@ -19,27 +19,6 @@ type AuthReturnState =
 
 const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
 
-// The amr claim distinguishes standard PKCE email signup from an invitation
-// when Supabase returns to Site URL with an authorization code in the query.
-// This is UI routing only; privileged activation is independently verified by
-// the finalize-initial-leader Edge Function.
-function getAuthMethods(accessToken: string): string[] {
-  try {
-    const encoded = accessToken.split(".")[1];
-    if (!encoded) return [];
-    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
-    const payload = JSON.parse(atob(padded)) as {
-      amr?: Array<string | { method?: string }>;
-    };
-    return Array.isArray(payload.amr)
-      ? payload.amr.map(item => typeof item === "string" ? item : item?.method ?? "")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function InvitePasswordSetup({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthReturnState>("none");
   const [email, setEmail] = useState("");
@@ -48,38 +27,29 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Standard Supabase email links may return with type in the hash, or
-    // with an authorization code in the query when PKCE is used.
+    // With Supabase's default ConfirmationURL and the browser client's
+    // implicit flow, Supabase verifies the link and redirects to Site URL
+    // with the signed-in session and its auth type in the URL hash.
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const explicitType = query.get("type") ?? fragment.get("type");
-    const explicitInvite = explicitType === "invite";
-    const explicitSignup = explicitType === "signup";
-    const hasPkceCode = query.has("code");
+    const authType = query.get("type") ?? fragment.get("type");
 
-    if (!explicitInvite && !explicitSignup && !hasPkceCode) return;
+    const isInvite = authType === "invite";
+    const isSignup = authType === "signup";
+    if (!isInvite && !isSignup) return;
 
     let active = true;
+    setState(isInvite ? "checking_invite" : "checking_signup");
+
+    // Capture the type before initializing Supabase. The client then detects
+    // and persists the returned access/refresh tokens from the URL hash.
     const supabase = createClient();
-
-    if (hasPkceCode && !explicitInvite && !explicitSignup) {
-      setState("checking_return");
-    } else if (explicitInvite) {
-      setState("checking_invite");
-    } else {
-      setState("checking_return");
-    }
-
     void supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!active) return;
 
       if (sessionError || !data.session) {
-        if (!explicitInvite && !explicitSignup) {
-          setState("none");
-          return;
-        }
         setError(
-          explicitInvite
+          isInvite
             ? "Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới."
             : "Không nhận được phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu gửi lại email xác nhận."
         );
@@ -87,30 +57,17 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
         return;
       }
 
-      const methods = getAuthMethods(data.session.access_token);
-      const isInviteReturn = explicitInvite || methods.includes("invite");
-      const isSignupReturn = explicitSignup || methods.includes("email/signup");
+      setEmail(data.session.user.email ?? "");
 
-      if (isInviteReturn) {
-        setEmail(data.session.user.email ?? "");
+      if (isInvite) {
         setState("password");
         return;
       }
 
-      if (isSignupReturn) {
-        setEmail(data.session.user.email ?? "");
-        window.history.replaceState({}, document.title, window.location.pathname);
-        setState("signup_done");
-        return;
-      }
-
-      setState("none");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setState("signup_done");
     }).catch(() => {
       if (!active) return;
-      if (!explicitInvite && !explicitSignup) {
-        setState("none");
-        return;
-      }
       setError("Không thể hoàn tất xác minh. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lại email xác nhận.");
       setState("error");
     });
@@ -167,6 +124,8 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
     const invitedEmail = (data.user?.email ?? email).toLowerCase();
     if (invitedEmail === INITIAL_LEADER_EMAIL) {
+      // Only the designated initial Leader receives privileged bootstrap.
+      // Other invited accounts stay pending for normal administrator approval.
       await activateInitialLeader();
       return;
     }
@@ -177,7 +136,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
   if (state === "none") return <>{children}</>;
 
-  const isSignupReturn = state === "checking_return" || state === "signup_done";
+  const isSignup = state === "checking_signup" || state === "signup_done";
 
   return (
     <main className="auth-page">
@@ -188,19 +147,19 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
             ? "Xác nhận email thành công"
             : state === "invite_done"
               ? "Hoàn tất lời mời"
-              : isSignupReturn
+              : isSignup
                 ? "Đang xác nhận email"
                 : "Chấp nhận lời mời"}
         </h1>
         <p className="auth-intro">
           {email
             ? `Tài khoản: ${email}`
-            : isSignupReturn
+            : isSignup
               ? "Bạn đang hoàn tất xác nhận email đăng ký."
               : "Bạn đang hoàn tất lời mời tham gia THE SCRAMBLE."}
         </p>
 
-        {(state === "checking_return" || state === "checking_invite") && (
+        {(state === "checking_signup" || state === "checking_invite") && (
           <p className="auth-progress">
             <LoaderCircle className="auth-spin" size={19} />
             {state === "checking_invite" ? "Đang xác minh lời mời..." : "Đang xác minh email..."}
