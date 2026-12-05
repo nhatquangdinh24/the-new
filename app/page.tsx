@@ -1,9 +1,9 @@
  "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Bell, Shuffle, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Timer, MessagesSquare, Users, Bell, Shuffle, RotateCcw } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
 const methods = [
@@ -24,15 +24,34 @@ function makeScrambledCube(){
     return stickers;
   });
 }
-function Cube({scrambled,colors}:{scrambled:boolean;colors:string[][]}) {
-  return <div className={`cube-stage ${scrambled?"scrambled":""}`}><div className="cube">
-    {cubeFaces.map((face,index)=><div className={`face ${face}`} key={face}>{colors[index].map((color,i)=><i key={i} style={{"--sticker":color} as React.CSSProperties}/>)}</div>)}
-  </div></div>;
+function Cube({scrambled,colors,rotation,onRotationChange}:{scrambled:boolean;colors:string[][];rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void}) {
+  const drag=useRef<{pointerId:number;x:number;y:number;startX:number;startY:number}|null>(null);
+  function startDrag(event:React.PointerEvent<HTMLDivElement>){
+    if(event.button!==0)return;
+    drag.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,startX:rotation.x,startY:rotation.y};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function moveDrag(event:React.PointerEvent<HTMLDivElement>){
+    const active=drag.current;
+    if(!active||active.pointerId!==event.pointerId)return;
+    const dx=event.clientX-active.x;
+    const dy=event.clientY-active.y;
+    onRotationChange({x:Math.max(-82,Math.min(82,active.startX+dy*.65)),y:active.startY+dx*.65});
+  }
+  function stopDrag(event:React.PointerEvent<HTMLDivElement>){
+    if(drag.current?.pointerId===event.pointerId)drag.current=null;
+  }
+  return <div className={`cube-stage ${scrambled?"scrambled":""}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} aria-label="Khối Rubik 3D, kéo để xoay xem các mặt">
+    <div className="cube" style={{transform:`rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`}}>
+      {cubeFaces.map((face,index)=><div className={`face ${face}`} key={face}>{colors[index].map((color,i)=><i className={index===0&&i===4?"club-cube-sticker":""} key={i} style={{"--sticker":color} as React.CSSProperties}>{index===0&&i===4?<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>:null}</i>)}</div>)}
+    </div>
+  </div>;
 }
 type FormulaPost = {method:string;step:string;title:string;algorithm:string;note?:string};
 export default function Home(){
   const [scrambled,setScrambled]=useState(false);
   const [cubeColors,setCubeColors]=useState<string[][]>(makeSolvedCube);
+  const [cubeRotation,setCubeRotation]=useState({x:-25,y:-38});
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
   const page="Trang chủ";
   const [formulaPosts,setFormulaPosts]=useState<FormulaPost[]>([]);
@@ -61,8 +80,18 @@ export default function Home(){
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
         <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>router.push("/guide")}>Học cách giải</button></div>
-        <Cube scrambled={scrambled} colors={cubeColors}/>
-        <div className="cube-controls"><button className="secondary scramble" onClick={()=>{const next=!scrambled;setScrambled(next);setCubeColors(next?makeScrambledCube():makeSolvedCube());}}>{scrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {scrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button></div>
+        <Cube scrambled={scrambled} colors={cubeColors} rotation={cubeRotation} onRotationChange={setCubeRotation}/>
+        <div className="cube-controls">
+          <span className="cube-drag-hint">Kéo khối Rubik để xoay tự do · hoặc dùng nút điều hướng</span>
+          <div className="cube-rotate-controls">
+            <button className="secondary cube-rotate-button" aria-label="Xoay sang trái" onClick={()=>setCubeRotation(value=>({...value,y:value.y-90}))}><ArrowLeft size={17}/></button>
+            <button className="secondary cube-rotate-button" aria-label="Xoay lên trên" onClick={()=>setCubeRotation(value=>({...value,x:Math.max(-82,value.x-45)}))}><ArrowUp size={17}/></button>
+            <button className="secondary cube-rotate-button" aria-label="Xoay xuống dưới" onClick={()=>setCubeRotation(value=>({...value,x:Math.min(82,value.x+45)}))}><ArrowDown size={17}/></button>
+            <button className="secondary cube-rotate-button" aria-label="Xoay sang phải" onClick={()=>setCubeRotation(value=>({...value,y:value.y+90}))}><ArrowRight size={17}/></button>
+            <button className="secondary cube-rotate-button" aria-label="Góc nhìn ban đầu" onClick={()=>setCubeRotation({x:-25,y:-38})}><RotateCcw size={16}/></button>
+          </div>
+          <button className="secondary scramble" onClick={()=>{const next=!scrambled;setScrambled(next);setCubeColors(next?makeScrambledCube():makeSolvedCube());}}>{scrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {scrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button>
+        </div>
       </section>
       <section className="legend"><b>MÀU SUB TRÊN BẢNG XẾP HẠNG 3×3</b><div>{[["30s+","#f4f5f7"],["Sub 30","#e6d34f"],["Sub 25","#f39a32"],["Sub 20","#69c77b"],["Sub 15","#79a5ff"],["Sub 10","#ef476f"]].map(x=><span key={x[0]} style={{color:x[1]}}>●　{x[0]}</span>)}</div></section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
