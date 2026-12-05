@@ -753,3 +753,6 @@
  .solve-detail-actions{align-items:stretch;flex-direction:column}
  .solve-delete-button{justify-content:center}
 }
+
+.hero-school{box-sizing:border-box;width:fit-content}
+.hero-school span{min-width:0}
