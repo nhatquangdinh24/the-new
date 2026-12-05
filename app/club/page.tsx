@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, Bell, BookOpen, CheckCircle2, CircleAlert, Crown, File, Image as ImageIcon,
-  LoaderCircle, LogOut, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw,
+  Bell, BookOpen, CheckCircle2, CircleAlert, Crown, File, Image as ImageIcon,
+  LoaderCircle, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
@@ -354,14 +354,6 @@ export default function ClubWorkspacePage() {
     setBusy(false);
   }
 
-  async function signOut() {
-    setBusy(true);
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) setError(signOutError.message);
-    else window.location.assign("/");
-    setBusy(false);
-  }
-
   if (authLoading) return <main className="club-page"><section className="club-shell club-loading"><LoaderCircle className="auth-spin"/> Đang kiểm tra phiên đăng nhập...</section></main>;
   if (!userId) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>Không gian CLB</h1><p>Bạn cần đăng nhập để truy cập khu vực này.</p><Link className="primary auth-action" href="/login">Đăng nhập</Link></section></main>;
   if (!isApproved) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>Chưa được cấp quyền truy cập</h1><p>Tài khoản của bạn đang ở trạng thái {profileStatus || "chờ duyệt"} hoặc vẫn mang thẻ Chưa phân loại. Vui lòng chờ Leader phê duyệt và phân thẻ chức vụ.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section></main>;
@@ -370,8 +362,7 @@ export default function ClubWorkspacePage() {
     <main className="club-page">
       <div className="club-shell">
         <header className="club-header">
-          <div><Link href="/" className="auth-back"><ArrowLeft size={17}/> Trang chủ</Link><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1><p>Xin chào {displayName} · @{username}</p></div>
-          <div className="club-header-actions"><Link className="secondary" href="/account">Tài khoản</Link><button className="secondary club-logout" onClick={signOut} disabled={busy}><LogOut size={16}/> Đăng xuất</button></div>
+          <div><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1><p>Xin chào {displayName} · @{username}</p></div>
         </header>
         {error && <div className="auth-error"><CircleAlert size={18}/>{error}</div>}
         {success && <div className="auth-success"><CheckCircle2 size={18}/>{success}</div>}
