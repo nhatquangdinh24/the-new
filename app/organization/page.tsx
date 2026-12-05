@@ -8,7 +8,7 @@ import { createClient } from "../../lib/supabase";
 type Role = { id: string; label: string; department: "player" | "media" | null; is_head: boolean };
 type Profile = { id: string; username: string; display_name: string; avatar_url: string | null };
 type Card = { id: string; profile_id: string; title: string; description: string; sort_order: number; image_path: string | null };
-type CoreMember = Profile & { roleLabels: string[]; card: Card | null; photoUrl: string };
+type CoreMember = Profile & { roleLabels: string[]; card: Card; photoUrl: string };
 
 export default function OrganizationPage() {
   const supabase=useMemo(()=>createClient(),[]);
