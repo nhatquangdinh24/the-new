@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Bell, BookOpen, CheckCircle2, CircleAlert, Crown, File, Image as ImageIcon,
-  LoaderCircle, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw,
+  LoaderCircle, LogOut, MessageCircle, Paperclip, Plus, RefreshCw, Send, ShieldCheck, Trash2, RotateCcw,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
