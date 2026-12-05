@@ -756,3 +756,74 @@
 
 .hero-school{box-sizing:border-box;width:fit-content}
 .hero-school span{min-width:0}
+
+/* Persistent, fully expanded navigation. Desktop/tablet labels are spread across the header instead of hiding in a hamburger menu. */
+.topbar{display:grid!important;grid-template-columns:minmax(170px,220px) minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:8px 18px;height:auto!important;min-height:118px;padding:10px 24px!important}
+.topbar>.brand{grid-column:1;grid-row:1;min-width:0;flex:none}
+.topbar>.mobile-menu{display:none!important}
+.topbar>.nav{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-content:stretch;gap:7px 12px;width:100%;max-width:none;margin:0;padding:9px 0 0;border-top:1px solid var(--line);position:static;background:transparent;box-shadow:none;overflow:visible}
+.topbar>.nav a{display:flex;align-items:center;justify-content:center;min-width:0;min-height:34px;padding:7px 8px;border:1px solid transparent;border-radius:9px;color:#c0c5d0;font-size:13px;font-weight:650;line-height:1.35;text-align:center;white-space:normal;text-decoration:none}
+.topbar>.nav a:hover,.topbar>.nav a.active{color:#fff;background:#1b2434;border-color:#34425b}
+.topbar>.home-account,.topbar>.login-btn{grid-column:3;grid-row:1;justify-self:end;margin:0!important;max-width:180px}
+@media(min-width:1400px){
+ .topbar{grid-template-columns:210px minmax(0,1fr) auto;min-height:100px}
+ .topbar>.nav{grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+ .topbar>.nav a{font-size:12px;padding:7px 3px;white-space:nowrap}
+}
+@media(min-width:761px) and (max-width:1050px){
+ .topbar{grid-template-columns:160px minmax(0,1fr) auto;gap:7px 10px;padding:10px 14px!important}
+ .topbar>.brand{gap:8px}
+ .topbar>.brand img{width:44px;height:44px}
+ .topbar>.brand b{font-size:15px}
+ .topbar>.brand small{font-size:10px}
+ .topbar>.nav{gap:5px 7px}
+ .topbar>.nav a{font-size:12px;padding:7px 4px}
+ .topbar>.home-account{max-width:145px}
+}
+@media(max-width:760px){
+ .topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:8px 9px;padding:10px 12px!important;min-height:0}
+ .topbar>.brand{grid-column:1;grid-row:1;min-width:0}
+ .topbar>.brand img{width:44px;height:44px}
+ .topbar>.brand b{font-size:14px}
+ .topbar>.brand small{font-size:10px}
+ .topbar>.mobile-menu{display:none!important}
+ .topbar>.nav{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px;padding-top:8px}
+ .topbar>.nav a{font-size:11px;min-height:35px;padding:7px 5px}
+ .topbar>.home-account,.topbar>.login-btn{grid-column:2;grid-row:1;max-width:130px;justify-self:end}
+}
+/* Interactive Rubik: drag with mouse/touch, with the logo kept on the white center sticker. */
+.cube-stage{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.cube-stage:active{cursor:grabbing}
+.cube{will-change:transform}
+.club-cube-sticker{display:flex!important;align-items:center;justify-content:center;overflow:hidden;background:#fff!important;position:relative}
+.club-cube-sticker img{display:block;width:96%;height:96%;object-fit:contain;pointer-events:none}
+.cube-controls{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:5px}
+.cube-drag-hint{display:block;color:#99a8c2;font-size:12px;text-align:center}
+.cube-rotate-controls{display:flex;align-items:center;justify-content:center;gap:8px}
+.cube-rotate-button{width:40px;height:40px;min-width:40px;padding:0;border-radius:12px;display:grid;place-items:center}
+.cube-controls .scramble{margin-top:0}
+/* Personal solve history and a chart that remains visible with only one or two results. */
+.achievement-recent-panel{display:grid;gap:15px}
+.achievement-recent-list{display:grid;gap:7px}
+.achievement-recent-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid #303d52;border-radius:12px;background:#111a28;color:#e5ebf6;text-align:left}
+.achievement-recent-row:hover{border-color:#7896df;background:#17243a}
+.achievement-recent-index{width:28px;height:28px;display:grid;place-items:center;border-radius:8px;background:#243451;color:#c9d8fa;font-size:11px;font-weight:800}
+.achievement-recent-main{display:grid;gap:4px;min-width:0}
+.achievement-recent-main strong{font-size:13px}
+.achievement-recent-main small{color:#91a0b7;font-size:10px}
+.achievement-recent-time{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.achievement-recent-detail{color:#9eb8fa;font-size:11px;white-space:nowrap}
+.achievement-history-more{justify-self:start}
+.full-history-chart{min-height:240px;align-items:stretch}
+.full-history-chart .achievement-chart-column{justify-content:flex-end;min-height:200px}
+.full-history-chart .achievement-chart-bar{min-height:22px;box-shadow:0 0 16px #7195f133}
+.achievement-chart-scroll{border-bottom:1px solid #3a4558}
+@media(max-width:760px){
+ .cube-drag-hint{font-size:10px}
+ .cube-rotate-button{width:36px;height:36px;min-width:36px}
+ .achievement-recent-row{grid-template-columns:28px minmax(0,1fr) auto;gap:8px;padding:10px}
+ .achievement-recent-detail{display:none}
+ .achievement-recent-time{font-size:13px}
+ .full-history-chart{min-height:190px}
+ .full-history-chart .achievement-chart-column{min-height:155px}
+}
