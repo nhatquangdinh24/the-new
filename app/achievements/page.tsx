@@ -42,8 +42,7 @@ function makeScramble(type: PuzzleType): string {
   if (type === "2x2" || type === "3x3" || ["4x4","5x5","6x6","7x7"].includes(type)) {
     const size = Number(type[0]);
     const faces = type === "2x2" ? ["R","U","F"] : ["R","L","U","D","F","B"];
-    const layers = type === "3x3" || type === "2x2" ? [""] :
-      size === 4 ? ["","w","2"] : ["","w","2","3"];
+    const layers = type === "3x3" || type === "2x2" ? [""] : size === 4 ? ["","w"] : ["","w","3w"];
     const result: string[] = [];
     let previousAxis = "";
     const axes: Record<string,string> = {R:"x",L:"x",U:"y",D:"y",F:"z",B:"z"};
@@ -54,7 +53,8 @@ function makeScramble(type: PuzzleType): string {
       if (axis === previousAxis) continue;
       previousAxis = axis;
       const layer = randomItem(layers);
-      result.push(face + layer + randomItem(["","'","2"]));
+      const move = layer === "3w" ? "3" + face + "w" : face + layer;
+      result.push(move + randomItem(["","'","2"]));
     }
     return result.join(" ");
   }
