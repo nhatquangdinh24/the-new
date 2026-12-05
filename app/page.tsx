@@ -36,13 +36,14 @@ function Cube({scrambled,colors}:{scrambled:boolean;colors:string[][]}) {
     {cubeFaces.map((face,index)=><div className={`face ${face}`} key={face}>{colors[index].map((color,i)=><i key={i} style={{"--sticker":color} as React.CSSProperties}/>)}</div>)}
   </div></div>;
 }
-const formulaPosts: {method:string;step:string;title:string;algorithm:string;note?:string}[] = [];
+type FormulaPost = {method:string;step:string;title:string;algorithm:string;note?:string};
 export default function Home(){
   const [scrambled,setScrambled]=useState(false);
   const [cubeColors,setCubeColors]=useState<string[][]>(makeSolvedCube);
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
   const [page,setPage]=useState("Trang chủ");
   const [menu,setMenu]=useState(false);
+  const [formulaPosts,setFormulaPosts]=useState<FormulaPost[]>([]);
   const router = useRouter();
   const [account,setAccount]=useState<{loading:boolean;id:string;email:string;displayName:string;roleLabel:string}>({loading:true,id:"",email:"",displayName:"",roleLabel:""});
   useEffect(()=>{
@@ -56,7 +57,7 @@ export default function Home(){
       ]);
       if(!active)return;
       const roles=(rolesResult.data??[]).map((row:{role_id:string})=>row.role_id);
-      const roleLabel=roles.includes("leader")?"Leader · Toàn quyền":roles.length?roles.join(", "):"Thành viên";
+      const roleLabel=roles.includes("leader")?"Leader · Toàn quyền":roles.length===0||roles.includes("unclassified")?"Thành viên":roles.join(", ");
       setAccount({loading:false,id:user.id,email:user.email??"",displayName:profileResult.data?.display_name??user.email??"Thành viên",roleLabel});
     };
     void supabase.auth.getSession().then(({data})=>loadAccount(data.session?.user??null));
@@ -69,6 +70,23 @@ export default function Home(){
     await createClient().auth.signOut();
     setAccount({loading:false,id:"",email:"",displayName:"",roleLabel:""});
   }
+  useEffect(()=>{
+    let active=true;
+    if(!selectedStep){setFormulaPosts([]);return;}
+    const loadFormulas=async()=>{
+      const supabase=createClient();
+      const {data:methodRows}=await supabase.from("solve_methods").select("id,name");
+      const method=(methodRows??[]).find((row:{id:string;name:string})=>row.name===selectedStep.method);
+      if(!method){if(active)setFormulaPosts([]);return;}
+      const {data:stepRows}=await supabase.from("solve_steps").select("id,name").eq("method_id",method.id);
+      const step=(stepRows??[]).find((row:{id:string;name:string})=>row.name===selectedStep.step);
+      if(!step){if(active)setFormulaPosts([]);return;}
+      const {data:rows}=await supabase.from("algorithms").select("case_name,algorithm,notes").eq("step_id",step.id).order("created_at",{ascending:false});
+      if(active)setFormulaPosts((rows??[]).map((row:{case_name:string;algorithm:string;notes:string})=>({method:selectedStep.method,step:selectedStep.step,title:row.case_name,algorithm:row.algorithm,note:row.notes||undefined})));
+    };
+    void loadFormulas();
+    return ()=>{active=false;};
+  },[selectedStep]);
   return <main>
     <header className="topbar">
       <a className="brand" onClick={()=>setPage("Trang chủ")}><Image src="/club-logo.webp" alt="The Scrambled" width={54} height={54}/><span><b>The Scrambled</b><small>CLB Rubik NTH</small></span></a>
