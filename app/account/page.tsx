@@ -353,7 +353,11 @@ export default function AccountPage() {
     setBusy(true); setError("");
     const { error: insertError } = await supabase.from("profile_gens").upsert({ profile_id: member.id, gen_id: genToAdd }, { onConflict: "profile_id,gen_id" });
     if (insertError) setError(insertError.message);
-    else { setNotice("Đã phân Gen cho thành viên."); await loadAccount(userId, email); }
+    else {
+      const gen = allGens.find(item => item.id === genToAdd);
+      await recordActivity("member_gen_assigned", "profile", member.id, { member_username: member.username, gen_id: genToAdd, gen_name: gen?.name ?? "Gen" });
+      setNotice("Đã phân Gen cho thành viên."); await loadAccount(userId, email);
+    }
     setBusy(false);
   }
 
@@ -361,7 +365,11 @@ export default function AccountPage() {
     setBusy(true);
     const { error: deleteError } = await supabase.from("profile_gens").delete().eq("profile_id", member.id).eq("gen_id", genId);
     if (deleteError) setError(deleteError.message);
-    else { setNotice("Đã thu hồi phân công Gen."); await loadAccount(userId, email); }
+    else {
+      const gen = allGens.find(item => item.id === genId);
+      await recordActivity("member_gen_removed", "profile", member.id, { member_username: member.username, gen_id: genId, gen_name: gen?.name ?? "Gen" });
+      setNotice("Đã thu hồi phân công Gen."); await loadAccount(userId, email);
+    }
     setBusy(false);
   }
 
@@ -369,9 +377,10 @@ export default function AccountPage() {
     event.preventDefault();
     if (!isLeader || !newGenName.trim() || Number(newGenNumber) < 1) return;
     setBusy(true); setError("");
-    const { error: createError } = await supabase.from("gens").insert({ name: newGenName.trim(), generation_number: Number(newGenNumber) });
+    const genName = newGenName.trim();
+    const { data: createdGen, error: createError } = await supabase.from("gens").insert({ name: genName, generation_number: Number(newGenNumber) }).select("id").single();
     if (createError) setError(createError.message);
-    else { setNewGenName(""); setNotice("Đã tạo Gen mới. Hãy phân Gen cho thành viên."); await loadAccount(userId, email); }
+    else { await recordActivity("gen_created", "gen", createdGen.id, { gen_name: genName, generation_number: Number(newGenNumber) }); setNewGenName(""); setNotice("Đã tạo Gen mới. Hãy phân Gen cho thành viên."); await loadAccount(userId, email); }
     setBusy(false);
   }
 
