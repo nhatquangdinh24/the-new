@@ -82,8 +82,18 @@ export default function ClubWorkspacePage() {
   const selectedGen = gens.find(gen => gen.id === selectedGenId);
 
   useEffect(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    if (requested === "formulas" || requested === "chat" || requested === "announcements") setTab(requested);
+    const applyTab = (requested: string | null) => {
+      if (requested === "formulas" || requested === "chat" || requested === "announcements") setTab(requested);
+    };
+    const syncFromUrl = () => applyTab(new URLSearchParams(window.location.search).get("tab"));
+    const syncFromNavigation = (event: Event) => applyTab((event as CustomEvent<string>).detail);
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    window.addEventListener("the-scrambled:club-tab", syncFromNavigation);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+      window.removeEventListener("the-scrambled:club-tab", syncFromNavigation);
+    };
   }, []);
 
   const signAttachments = useCallback(async (input: unknown): Promise<Attachment[]> => {
