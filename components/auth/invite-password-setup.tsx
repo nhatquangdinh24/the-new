@@ -10,6 +10,10 @@ type AuthReturnState =
   | "checking_signup"
   | "signup_done"
   | "checking_invite"
+  | "checking_recovery"
+  | "recovery_password"
+  | "recovery_saving"
+  | "recovery_done"
   | "password"
   | "saving"
   | "activating"
@@ -52,10 +56,11 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
     const isInvite = authType === "invite";
     const isSignup = authType === "signup";
-    if (!isInvite && !isSignup) return;
+    const isRecovery = authType === "recovery";
+    if (!isInvite && !isSignup && !isRecovery) return;
 
     let active = true;
-    setState(isInvite ? "checking_invite" : "checking_signup");
+    setState(isInvite ? "checking_invite" : isRecovery ? "checking_recovery" : "checking_signup");
 
     // The shared supabase-js browser client consumes the standard implicit-flow
     // access/refresh token hash before getSession() resolves.
@@ -91,6 +96,10 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
         if (isInvite) {
           setState("password");
+          return;
+        }
+        if (isRecovery) {
+          setState("recovery_password");
           return;
         }
 
@@ -136,6 +145,26 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
     setState("invite_done");
   }
 
+  async function saveRecoveryPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (password.length < 8 || password !== confirmPassword) {
+      setError(password.length < 8 ? "Mật khẩu cần có ít nhất 8 ký tự." : "Hai mật khẩu chưa trùng khớp.");
+      return;
+    }
+    setState("recovery_saving");
+    const { error: updateError } = await createClient().auth.updateUser({ password });
+    if (updateError) {
+      setError(`Không thể đổi mật khẩu: ${updateError.message}`);
+      setState("recovery_password");
+      return;
+    }
+    setPassword("");
+    setConfirmPassword("");
+    clearAuthUrl();
+    setState("recovery_done");
+  }
+
   async function savePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -178,7 +207,9 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
       <section className="auth-shell panel">
         <Link href="/" className="auth-back">← Về trang chủ</Link>
         <h1>
-          {state === "signup_done"
+          {state === "recovery_done"
+            ? "Đã đổi mật khẩu"
+            : state === "signup_done"
             ? "Xác nhận email thành công"
             : state === "invite_done"
               ? "Hoàn tất lời mời"
@@ -194,11 +225,22 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
               : "Bạn đang hoàn tất lời mời tham gia THE SCRAMBLE."}
         </p>
 
-        {(state === "checking_signup" || state === "checking_invite") && (
+        {(state === "checking_signup" || state === "checking_invite" || state === "checking_recovery") && (
           <p className="auth-progress">
             <LoaderCircle className="auth-spin" size={19} />
-            {state === "checking_invite" ? "Đang xác minh lời mời..." : "Đang xác minh email..."}
+            {state === "checking_invite" ? "Đang xác minh lời mời..." : state === "checking_recovery" ? "Đang xác minh liên kết khôi phục..." : "Đang xác minh email..."}
           </p>
+        )}
+
+        {state === "recovery_password" && (
+          <>
+            <div className="auth-note"><ShieldCheck size={19} /> Liên kết khôi phục hợp lệ. Hãy đặt mật khẩu mới.</div>
+            <form onSubmit={saveRecoveryPassword}>
+              <label>Mật khẩu mới<input type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Ít nhất 8 ký tự" /></label>
+              <label>Nhập lại mật khẩu<input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" minLength={8} required placeholder="Nhập lại mật khẩu" /></label>
+              <button className="primary wide auth-action" type="submit">Lưu mật khẩu mới</button>
+            </form>
+          </>
         )}
 
         {state === "password" && (
@@ -212,10 +254,10 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
           </>
         )}
 
-        {(state === "saving" || state === "activating") && (
+        {(state === "saving" || state === "activating" || state === "recovery_saving") && (
           <p className="auth-progress">
             <LoaderCircle className="auth-spin" size={19} />
-            {state === "saving" ? "Đang lưu mật khẩu..." : "Đang hoàn tất quyền Leader..."}
+            {state === "recovery_saving" ? "Đang cập nhật mật khẩu..." : state === "saving" ? "Đang lưu mật khẩu..." : "Đang hoàn tất quyền Leader..."}
           </p>
         )}
 
@@ -226,13 +268,15 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
           </>
         )}
 
-        {(state === "signup_done" || state === "invite_done") && (
+        {(state === "signup_done" || state === "invite_done" || state === "recovery_done") && (
           <>
             <div className="auth-success">
               <CheckCircle2 size={20} />
-              {state === "signup_done"
-                ? "Email đã được xác minh. Tài khoản của bạn đã được tạo và đang chờ quản trị viên phê duyệt."
-                : "Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng."}
+              {state === "recovery_done"
+                ? "Mật khẩu đã được cập nhật. Bạn có thể tiếp tục sử dụng website."
+                : state === "signup_done"
+                  ? "Email đã được xác minh. Tài khoản của bạn đã được tạo và đang chờ Leader phê duyệt."
+                  : "Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng."}
             </div>
             <Link className="primary wide auth-action" href="/">Vào website</Link>
           </>
