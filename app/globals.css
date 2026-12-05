@@ -418,3 +418,187 @@
   .nav button.active{background:#202b43}
   .home-account{max-width:160px}
 }
+
+/* Shared navigation: larger labels and a persistent site shell on every section. */
+.topbar{gap:16px;padding-left:22px;padding-right:20px}
+.nav{align-items:center;gap:clamp(10px,1vw,16px)}
+.nav a{border:0;background:none;color:#c0c5d0;font-size:14px;font-weight:600;white-space:nowrap;text-decoration:none;line-height:1.35}
+.nav a.active,.nav a:hover{color:#fff}
+@media(min-width:1181px) and (max-width:1500px){
+  .topbar{gap:13px;padding-left:16px;padding-right:14px}
+  .topbar>.school-pill{display:none}
+  .brand{min-width:165px}
+  .nav{gap:11px}
+  .nav a{font-size:13px}
+  .home-account{max-width:150px}
+}
+@media(min-width:761px) and (max-width:1180px){
+  .topbar>.school-pill{display:none}
+  .nav a{display:block;padding:11px 12px;font-size:14px}
+}
+@media(max-width:760px){
+  .topbar{height:72px;padding:0 12px;gap:9px}
+  .brand{min-width:0;flex:1;gap:8px}
+  .brand img{width:42px;height:42px}
+  .brand b{font-size:14px}
+  .brand small{font-size:10px}
+  .topbar>.school-pill{display:none!important}
+  .mobile-menu{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;flex:0 0 38px;border:1px solid #303745;border-radius:11px;background:#171c27}
+  .nav{display:none;position:absolute;top:72px;left:10px;right:10px;margin:0;padding:9px;border:1px solid var(--line);border-radius:15px;background:#111621;box-shadow:0 16px 36px #0009;flex-direction:column;align-items:stretch;gap:2px}
+  .nav.open{display:flex}
+  .nav a{display:block;padding:11px 12px;border-radius:9px;font-size:14px}
+  .nav a.active{background:#202b43}
+  .home-account{max-width:132px;height:40px;padding:4px 5px}
+  .home-account-icon{display:none}
+  .home-account-text b{max-width:69px;font-size:10px}
+  .home-account-text small{font-size:9px}
+  .home-logout{width:27px;height:27px;flex-basis:27px}
+  .login-btn{padding:9px 11px;font-size:11px;border-radius:12px}
+}
+/* Six distinct destination cards on the homepage. */
+.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.feature-card{min-height:258px;padding:34px}
+.feature-card h3{font-size:23px}
+.feature-card p{font-size:15px;line-height:1.75}
+@media(max-width:760px){
+  .features{padding:48px 16px}
+  .feature-grid{grid-template-columns:1fr;gap:15px}
+  .feature-card{min-height:0;padding:24px;border-radius:20px}
+  .feature-card h3{font-size:20px;margin-top:17px}
+  .feature-card p{font-size:14px}
+}
+/* Shared section shell. */
+.section-page{min-height:calc(100svh - 90px);padding:38px 18px 88px;background:radial-gradient(ellipse at 50% 0%,#1b2740 0%,var(--bg) 58%)}
+.section-shell{width:min(1180px,100%);margin:0 auto}
+.section-heading{padding:22px 0 30px}
+.section-heading h1{font-size:clamp(36px,5vw,56px);letter-spacing:-1.5px;margin:9px 0}
+.section-heading p{max-width:780px;margin:0;color:var(--muted);font-size:17px;line-height:1.75}
+.section-loading{display:flex;align-items:center;justify-content:center;gap:12px;min-height:160px}
+.guide-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.guide-method h2{font-size:27px;margin:0 0 8px}
+.guide-method>p{color:var(--muted);line-height:1.7}
+.guide-step-list{display:grid;gap:8px;margin-top:20px}
+.guide-step-list button{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border:1px solid #344258;border-radius:12px;background:#111a28;color:#e6ebf6;text-align:left}
+.guide-step-list button:hover{border-color:#7195f1;background:#19243a}
+.guide-step-list button span{color:#8eacff;font-size:18px}
+.guide-detail{display:grid;gap:18px}
+.guide-detail h2{font-size:32px;margin:0}
+.guide-detail h3{margin:10px 0 0}
+.guide-empty,.achievement-chart-empty,.organization-empty{padding:35px 24px;text-align:center;border:1px dashed #3b485c;border-radius:16px;background:#111925;color:var(--muted)}
+.guide-empty strong,.achievement-chart-empty strong{color:#e6ebf6}
+.guide-empty p,.organization-empty p{margin-bottom:0}
+.guide-formula-list{display:grid;gap:12px}
+.guide-formula{padding:18px;border:1px solid #344258;border-radius:14px;background:#111925}
+.guide-formula h4{margin:0 0 12px;font-size:16px}
+.guide-formula code{display:block;padding:12px;border-radius:10px;background:#080d16;color:#b9d0ff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+.guide-formula p{color:var(--muted);line-height:1.65}
+.guide-manage-link{justify-self:start;margin-top:5px}
+.achievements-empty,.organization-empty{display:grid;justify-items:center;gap:10px}
+.timer-panel{padding:clamp(20px,4vw,34px);margin-bottom:22px}
+.timer-panel-head,.achievement-panel-title{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.timer-panel-head h2,.achievement-panel-title h2{display:flex;align-items:center;gap:9px;margin:7px 0;font-size:24px}
+.scramble-box{margin:22px 0 8px;padding:14px 17px;border:1px solid #35445e;border-radius:13px;background:#101827}
+.scramble-box small{color:#91a9de;font-weight:800;letter-spacing:1.4px;font-size:10px}
+.scramble-box p{margin:9px 0 0;font-size:16px;line-height:1.7;letter-spacing:.5px;color:#e5ebf6}
+.timer-digits{text-align:center;font-size:clamp(58px,10vw,100px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-3px;padding:22px 0;color:#f4f7ff}
+.timer-controls{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.timer-main-action{min-width:190px;min-height:54px;font-size:16px}
+.timer-main-action.stop{background:#bd5b65}
+.save-solve-panel{display:grid;grid-template-columns:auto minmax(180px,1fr) auto;gap:10px;align-items:center;margin-top:20px;padding-top:18px;border-top:1px solid var(--line)}
+.save-solve-panel>input{min-width:0;padding:12px 13px;border:1px solid #3b485d;border-radius:11px;background:#101722;color:#f5f6fa}
+.penalty-selector{display:flex;gap:5px;padding:4px;border:1px solid #354258;border-radius:11px;background:#101722}
+.penalty-selector button{border:0;border-radius:8px;padding:9px 12px;background:transparent;color:#9daac0;font-weight:700}
+.penalty-selector button.selected{background:#293b5a;color:#f2f6ff}
+.achievement-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+.achievement-tabs button{display:inline-flex;align-items:center;gap:8px;padding:11px 15px;border:1px solid #303b4e;border-radius:11px;background:#141c29;color:#b8c5d8;font-weight:700}
+.achievement-tabs button.active{border-color:#718fdf;background:#23324e;color:white}
+.achievement-overview{display:grid;gap:18px}
+.achievement-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.achievement-stat{display:grid;gap:8px;padding:22px}
+.achievement-stat small{color:#91a5ce;font-size:10px;font-weight:800;letter-spacing:1.2px}
+.achievement-stat strong{font-size:clamp(27px,3vw,38px);font-variant-numeric:tabular-nums}
+.achievement-stat span{font-size:12px;color:var(--muted)}
+.achievement-chart-panel,.achievement-history-panel,.achievement-ranking-panel,.achievement-best-panel{padding:clamp(18px,3vw,28px)}
+.achievement-chart{height:240px;display:flex;align-items:flex-end;gap:clamp(6px,1.3vw,16px);padding:18px 8px 0;border-bottom:1px solid #3a4558}
+.achievement-chart-column{height:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.achievement-chart-bar{width:min(42px,70%);min-height:8px;border-radius:8px 8px 2px 2px;background:linear-gradient(180deg,#91afff,#536fad);box-shadow:0 0 14px #7195f122}
+.achievement-chart-bar.dnf{background:#ad5964}
+.achievement-chart-column small{font-size:9px;color:#aab7ca;white-space:nowrap}
+.achievement-chart-column span{font-size:9px;color:#76859c}
+.achievement-best-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.achievement-best-panel h2{margin:0 0 6px}
+.achievement-best-panel p{margin:0}
+.achievement-best-values{display:flex;gap:28px}
+.achievement-best-values span{display:grid;gap:5px}
+.achievement-best-values small{color:#93a3bd;font-size:11px}
+.achievement-best-values strong{font-size:24px;font-variant-numeric:tabular-nums}
+.achievement-table-wrap{width:100%;overflow-x:auto;margin-top:18px}
+.achievement-table{width:100%;border-collapse:collapse;min-width:700px;font-size:13px}
+.achievement-table th,.achievement-table td{padding:13px 12px;border-bottom:1px solid #303b4d;text-align:left;white-space:nowrap}
+.achievement-table th{font-size:11px;color:#9eacc1;letter-spacing:.5px}
+.achievement-table td small{display:block;color:#8e9bb0;font-size:10px;margin-top:3px}
+.achievement-table .time-cell{font-weight:800;font-variant-numeric:tabular-nums;color:#d5e1ff}
+.ranking-table{min-width:850px}
+.rank-number{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#252f41;font-weight:800}
+.rank-number.rank-1{background:#66552e;color:#ffe3a1}.rank-number.rank-2{background:#3f4a5d;color:#e4eaf4}.rank-number.rank-3{background:#654637;color:#ffd3b3}
+.speed-band{display:inline-flex;padding:5px 9px;border-radius:999px;background:#243550;color:#bfd1ff;font-size:11px;font-weight:800}
+.organization-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px}
+.organization-intro h2{margin:8px 0;font-size:25px}
+.organization-intro p{margin:0;color:var(--muted);line-height:1.65}
+.organization-count{display:grid;justify-items:center;min-width:115px;padding:13px 17px;border:1px solid #3a4b68;border-radius:14px;background:#18253a}
+.organization-count strong{font-size:30px}.organization-count span{font-size:10px;color:#a9bad7}
+.organization-manager-bar{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:18px 0}
+.organization-manager-bar p{display:flex;align-items:center;gap:8px;color:#aebbd0;font-size:12px;margin:0}
+.organization-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:20px}
+.organization-card{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.organization-photo{height:235px;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#202e48,#111925);color:#8097c7}
+.organization-photo img{width:100%;height:100%;object-fit:cover}
+.organization-info{padding:21px;flex:1}
+.organization-info>.leadership-label{display:block;font-size:10px;line-height:1.5}
+.organization-info h2{font-size:23px;margin:9px 0 3px}
+.organization-info>small{color:#8f9cb1}
+.organization-role-chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.organization-role-chips span{padding:6px 9px;border:1px solid #405272;border-radius:999px;background:#1b2a43;color:#c9d8f5;font-size:10px;font-weight:700}
+.organization-info>p{color:#b4bfd0;line-height:1.7;font-size:13px;white-space:pre-wrap}
+.organization-card-actions{display:flex;gap:8px;padding:0 21px 20px;flex-wrap:wrap}
+.organization-card-actions button{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;border-radius:10px;font-size:11px}
+.organization-delete{border:1px solid #71424b;background:#352129;color:#ffc5c5}
+.organization-editor-card{padding:22px}
+.organization-editor-card h2{margin:0 0 18px;font-size:22px}
+.organization-form{display:grid;gap:13px}
+.organization-form label{display:grid;gap:7px;color:#dbe3f1;font-size:12px;font-weight:700}
+.organization-form input,.organization-form select,.organization-form textarea{width:100%;min-width:0;padding:12px 13px;border:1px solid #3a465b;border-radius:11px;background:#101722;color:#f5f7fb;font:inherit}
+.organization-photo-picker{display:grid!important;grid-template-columns:auto 1fr;align-items:center;padding:12px;border:1px dashed #435574;border-radius:11px;background:#172238}
+.organization-photo-picker input{grid-column:1/-1;padding:7px;border:0;background:transparent}
+.organization-photo-picker small{grid-column:1/-1;color:#93a3bd;font-weight:400;overflow-wrap:anywhere}
+.organization-form-actions{display:flex;gap:9px;flex-wrap:wrap}
+.organization-access-note{margin:22px 0 0;color:#98a6bc;font-size:12px;line-height:1.7}
+@media(max-width:900px){
+ .achievement-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .organization-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ .section-page{padding:24px 13px 60px}
+ .section-heading{padding:16px 0 22px}
+ .section-heading h1{font-size:36px}
+ .section-heading p{font-size:14px}
+ .guide-method-grid{grid-template-columns:1fr}
+ .timer-panel-head{align-items:flex-start}
+ .scramble-box p{font-size:13px}
+ .save-solve-panel{grid-template-columns:1fr}
+ .penalty-selector{justify-content:center}
+ .achievement-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .achievement-tabs button{justify-content:center;padding:10px 7px;font-size:11px}
+ .achievement-stat-grid{gap:9px}
+ .achievement-stat{padding:15px}
+ .achievement-stat strong{font-size:26px}
+ .achievement-chart{height:190px;gap:5px;padding-left:0;padding-right:0}
+ .achievement-chart-column small{font-size:8px}
+ .achievement-best-values{width:100%;justify-content:space-between}
+ .organization-intro{align-items:flex-start;flex-direction:column;padding:20px}
+ .organization-manager-bar{align-items:stretch;flex-direction:column}
+ .organization-manager-bar button{width:100%}
+ .organization-grid{grid-template-columns:1fr}
+ .organization-photo{height:250px}
+ .organization-card-actions{padding:0 16px 16px}
+}
