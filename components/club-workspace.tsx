@@ -176,13 +176,15 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
       .select("id,name,generation_number").order("generation_number", { ascending: true });
     if (genError) setError(genError.message);
     const allGenRows = (genRows ?? []) as Gen[];
-    if (isLeader) setGens(allGenRows);
-    else {
+    let visibleGens = allGenRows;
+    if (!isLeader) {
       const { data: links, error: linkError } = await supabase.from("profile_gens").select("gen_id").eq("profile_id", userId);
       if (linkError) setError(linkError.message);
       const ownGenIds = (links ?? []).map(row => row.gen_id);
-      setGens(allGenRows.filter(gen => ownGenIds.includes(gen.id)));
+      visibleGens = allGenRows.filter(gen => ownGenIds.includes(gen.id));
     }
+    setGens(visibleGens);
+    setSelectedGenId(current => visibleGens.some(gen => gen.id === current) ? current : (visibleGens[0]?.id ?? ""));
     setDataLoading(false);
   }, [supabase, userId, isApproved, isLeader, signAttachments]);
 
@@ -436,6 +438,3 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   );
 }
 
-export default function ClubWorkspaceDefaultPage() {
-  return <ClubWorkspacePage initialTab="announcements" />;
-}
