@@ -14,7 +14,7 @@ type Member = {
   id: string; username: string; display_name: string; status: "pending" | "approved" | "suspended";
   avatar_url: string | null; created_at: string; roleIds: string[]; genIds: string[];
 };
-type Activity = { id: number; action: string; created_at: string; details: Record<string, unknown> };
+type Activity = { id: number; actor_id: string | null; action: string; created_at: string; details: Record<string, unknown> };
 type Handover = {
   id: string; from_profile_id: string; to_profile_id: string;
   status: "pending" | "completed" | "rejected" | "cancelled"; message: string | null;
@@ -33,8 +33,29 @@ function actionLabel(action: string) {
     leader_handover_cancelled: "Rút đề nghị nhượng quyền Leader",
     member_account_deleted: "Xóa tài khoản thành viên",
     profile_updated: "Cập nhật hồ sơ cá nhân",
+    password_changed: "Đổi mật khẩu",
+    member_role_assigned: "Được cấp thẻ chức vụ",
+    member_role_removed: "Bị thu hồi thẻ chức vụ",
+    member_approved: "Được Leader phê duyệt",
+    member_suspended: "Tài khoản bị tạm khóa",
+    member_reactivated: "Tài khoản được mở khóa",
+    member_gen_assigned: "Được phân công Gen",
+    member_gen_removed: "Bị thu hồi phân công Gen",
+    gen_created: "Tạo Gen mới",
   };
   return labels[action] ?? action.replaceAll("_", " ");
+}
+function activityDetail(item: Activity) {
+  const details = item.details ?? {};
+  const bits: string[] = [];
+  const member = typeof details.member_username === "string" ? "@" + details.member_username : "";
+  const role = typeof details.role_label === "string" ? details.role_label : "";
+  const gen = typeof details.gen_name === "string" ? details.gen_name : "";
+  if (member) bits.push(member);
+  if (role) bits.push(role);
+  if (gen) bits.push(gen);
+  if (typeof details.actor_username === "string") bits.push("Thực hiện bởi @" + details.actor_username);
+  return bits.join(" · ");
 }
 
 export default function AccountPage() {
@@ -77,6 +98,17 @@ export default function AccountPage() {
   const incoming = handoverRequests.filter(row => row.status === "pending" && row.to_profile_id === userId);
   const handoverHistory = handoverRequests.filter(row => row.status !== "pending");
 
+  async function recordActivity(action: string, targetType: string, targetId: string, details: Record<string, unknown> = {}) {
+    const { error: logError } = await supabase.from("activity_logs").insert({
+      actor_id: userId,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      details: { ...details, actor_username: username },
+    });
+    if (logError) setError("Không ghi được nhật ký thao tác: " + logError.message);
+  }
+
   const resolveAvatar = useCallback(async (path: string | null) => {
     if (!path) return "";
     if (path.startsWith("http")) return path;
@@ -95,7 +127,7 @@ export default function AccountPage() {
       supabase.from("profile_gens").select("gen_id").eq("profile_id", id),
       supabase.from("roles").select("id,label,department,is_head").order("label"),
       supabase.from("gens").select("id,name,generation_number").order("generation_number"),
-      supabase.from("activity_logs").select("id,action,created_at,details").eq("actor_id", id).order("created_at", { ascending: false }).limit(25),
+      supabase.from("activity_logs").select("id,actor_id,action,created_at,details").or("actor_id.eq." + id + ",target_id.eq." + id).order("created_at", { ascending: false }).limit(40),
     ]);
 
     if (profileResult.error) setError(profileResult.error.message);
