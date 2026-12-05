@@ -295,6 +295,7 @@ export default function AchievementsPage() {
     if(insertError)setError("Không thể lưu lượt giải: "+insertError.message);
     else{
       setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử.");
+      setSelectedSolve(savedSolve as SolveDetail);
       setTab("history");
       setHistoryType(puzzleType);
       resetTimer();setScramble(makeScramble(puzzleType));
