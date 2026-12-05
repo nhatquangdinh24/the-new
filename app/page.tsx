@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Timer, MessagesSquare, Users, Menu, X, Shuffle, RotateCcw, LogOut, UserRound } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
-const nav = ["Trang chủ","Hướng dẫn giải","Thông báo","Nhóm chat","Thành tích & BXH","Cơ cấu tổ chức"];
+const nav = ["Trang chủ","Hướng dẫn giải","Thông báo","Nhóm chat","Thành tích & BXH","Cơ cấu tổ chức","Tài khoản"];
 const methods = [
   {name:"Layer by Layer",sub:"Từng tầng một",level:"Cơ bản",steps:["Dấu cộng trắng","Góc tầng 1","Cạnh tầng 2","Hoàn thiện tầng 3"]},
   {name:"CFOP",sub:"Fridrich – chuẩn speedcubing",level:"Trung cấp",steps:["Cross","F2L","OLL","PLL"]},
@@ -87,7 +87,7 @@ export default function Home(){
       <a className="brand" onClick={()=>setPage("Trang chủ")}><Image src="/club-logo.webp" alt="The Scrambled" width={54} height={54}/><span><b>The Scrambled</b><small>CLB Rubik NTH</small></span></a>
       <div className="school-pill"><Image src="/school-logo.webp" alt="Logo trường" width={36} height={36}/><span>Trường THPT Nguyễn Thượng Hiền</span></div>
       <button className="mobile-menu" onClick={()=>setMenu(!menu)} aria-label="Menu">{menu?<X/>:<Menu/>}</button>
-      <nav className={menu?"nav open":"nav"}>{nav.map(n=><button key={n} className={page===n?"active":""} onClick={()=>{if(n==="Thông báo"){router.push("/club?tab=announcements")}else if(n==="Nhóm chat"){router.push("/club?tab=chat")}else{setPage(n)}setMenu(false)}}>{n}</button>)}</nav>
+      <nav className={menu?"nav open":"nav"}>{nav.map(n=><button key={n} className={page===n?"active":""} onClick={()=>{if(n==="Thông báo"){router.push("/club?tab=announcements")}else if(n==="Nhóm chat"){router.push("/club?tab=chat")}else if(n==="Tài khoản"){router.push("/account")}else{setPage(n)}setMenu(false)}}>{n}</button>)}</nav>
       {account.loading?<button className="primary login-btn" disabled>...</button>:account.id?<div className="home-account"><Link href="/account" className="home-account-link"><span className="home-account-icon"><UserRound size={16}/></span><span className="home-account-text"><b>@{account.username||"account"}</b><small>Tài khoản</small></span></Link><button className="home-logout" onClick={signOut} title="Đăng xuất"><LogOut size={16}/></button></div>:<button className="primary login-btn" onClick={()=>router.push("/login")}>Đăng nhập</button>}
     </header>
     {page==="Trang chủ" ? <>
