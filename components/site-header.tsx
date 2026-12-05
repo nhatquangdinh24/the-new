@@ -48,14 +48,14 @@ export default function SiteHeader() {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [pathname]);
 
-  if (pathname === "/login") return null;
-
   useEffect(() => {
     const update = () => setActiveTab(new URLSearchParams(window.location.search).get("tab") ?? "");
     update();
     window.addEventListener("popstate", update);
     return () => window.removeEventListener("popstate", update);
   }, [pathname]);
+
+  if (pathname === "/login") return null;
 
   const isActive = (item: (typeof items)[number]) => {
     if (item.href === "/") return pathname === "/";
