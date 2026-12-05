@@ -2,13 +2,18 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowLeft, BarChart3, Crown, History, LoaderCircle, Pause, Play, RefreshCw, Timer, Trophy, UserRound } from "lucide-react";
+import {
+  Activity, ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History,
+  LoaderCircle, Pause, Play, RefreshCw, Settings2, Timer, Trophy,
+} from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
 type Penalty = "none" | "plus2" | "dnf";
+type PuzzleType = "3x3" | "2x2" | "4x4" | "5x5" | "6x6" | "7x7" | "Pyraminx" | "Megaminx" | "Skewb" | "Square-1" | "Clock";
+type TimerMode = "ready" | "inspection" | "running" | "stopped";
 type Solve = {
   id: string; profile_id: string; time_ms: number | null; penalty: Penalty;
-  note: string; scramble: string; solved_at: string;
+  note: string; scramble: string; puzzle_type: PuzzleType; solved_at: string;
 };
 type Ranking = {
   profile_id: string; username: string; display_name: string; gen_names: string | null;
@@ -16,20 +21,89 @@ type Ranking = {
   best_ao12_ms: number | null; current_ao5_ms: number | null; current_ao12_ms: number | null;
   last_solved_at: string;
 };
+type HistoryRow = Solve & { memberName: string; username: string };
 
-const MOVES = ["R","L","U","D","F","B"];
-const MODIFIERS = ["","'","2"];
-function makeScramble() {
-  const result: string[] = [];
-  let previous = "";
-  while (result.length < 20) {
-    const face = MOVES[Math.floor(Math.random() * MOVES.length)];
-    if (face === previous) continue;
-    previous = face;
-    result.push(face + MODIFIERS[Math.floor(Math.random() * MODIFIERS.length)]);
+const puzzleTypes: { id: PuzzleType; label: string }[] = [
+  { id: "3x3", label: "3×3 Rubik" },
+  { id: "2x2", label: "2×2 Rubik" },
+  { id: "4x4", label: "4×4 Rubik" },
+  { id: "5x5", label: "5×5 Rubik" },
+  { id: "6x6", label: "6×6 Rubik" },
+  { id: "7x7", label: "7×7 Rubik" },
+  { id: "Pyraminx", label: "Pyraminx" },
+  { id: "Megaminx", label: "Megaminx" },
+  { id: "Skewb", label: "Skewb" },
+  { id: "Square-1", label: "Square-1" },
+  { id: "Clock", label: "Clock" },
+];
+
+function randomItem<T>(items: T[]) { return items[Math.floor(Math.random() * items.length)]; }
+function makeScramble(type: PuzzleType): string {
+  if (type === "2x2" || type === "3x3" || ["4x4","5x5","6x6","7x7"].includes(type)) {
+    const size = Number(type[0]);
+    const faces = type === "2x2" ? ["R","U","F"] : ["R","L","U","D","F","B"];
+    const layers = type === "3x3" || type === "2x2" ? [""] :
+      size === 4 ? ["","w","2"] : ["","w","2","3"];
+    const result: string[] = [];
+    let previousAxis = "";
+    const axes: Record<string,string> = {R:"x",L:"x",U:"y",D:"y",F:"z",B:"z"};
+    const length = type === "2x2" ? 11 : type === "3x3" ? 20 : size === 4 ? 40 : size === 5 ? 60 : size === 6 ? 80 : 100;
+    while (result.length < length) {
+      const face = randomItem(faces);
+      const axis = axes[face];
+      if (axis === previousAxis) continue;
+      previousAxis = axis;
+      const layer = randomItem(layers);
+      result.push(face + layer + randomItem(["","'","2"]));
+    }
+    return result.join(" ");
   }
+  if (type === "Pyraminx") {
+    const result: string[] = [];
+    let previous = "";
+    while (result.length < 10) {
+      const face = randomItem(["U","L","R","B"]);
+      if (face === previous) continue;
+      previous = face;
+      result.push(face + randomItem(["","'"]));
+    }
+    const tips = ["u","l","r","b"].filter(() => Math.random() > .45).map(face => face + randomItem(["","'"]));
+    return result.concat(tips).join(" ");
+  }
+  if (type === "Megaminx") {
+    const result: string[] = [];
+    for (let row = 0; row < 7; row++) {
+      for (let i = 0; i < 5; i++) result.push(randomItem(["R++","R--"]) + " " + randomItem(["D++","D--"]));
+      result.push("U" + randomItem(["","'"]));
+    }
+    return result.join(" ");
+  }
+  if (type === "Skewb") {
+    const result: string[] = [];
+    let previous = "";
+    while (result.length < 11) {
+      const face = randomItem(["R","L","U","B"]);
+      if (face === previous) continue;
+      previous = face;
+      result.push(face + randomItem(["","'"]));
+    }
+    return result.join(" ");
+  }
+  if (type === "Square-1") {
+    const result: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const a = Math.floor(Math.random() * 12) - 5;
+      const b = Math.floor(Math.random() * 12) - 5;
+      result.push("(" + a + "," + b + ")", "/");
+    }
+    return result.join(" ");
+  }
+  const turns = ["UR","DR","DL","UL","U","R","D","L","ALL"];
+  const result = Array.from({length:14}, () => randomItem(turns) + randomItem(["+","-","2"]));
+  result.splice(7, 0, "y2");
   return result.join(" ");
 }
+
 function effectiveTime(solve: Pick<Solve,"time_ms"|"penalty">) {
   if (solve.penalty === "dnf" || solve.time_ms == null) return Number.POSITIVE_INFINITY;
   return solve.time_ms + (solve.penalty === "plus2" ? 2000 : 0);
@@ -73,6 +147,7 @@ function speedBand(ms: number | null | undefined) {
   if(seconds<30)return "Sub 30";
   return "30s+";
 }
+function puzzleLabel(type: PuzzleType) { return puzzleTypes.find(item => item.id === type)?.label ?? type; }
 
 export default function AchievementsPage() {
   const supabase=useMemo(()=>createClient(),[]);
@@ -82,24 +157,37 @@ export default function AchievementsPage() {
   const [roleIds,setRoleIds]=useState<string[]>([]);
   const [solves,setSolves]=useState<Solve[]>([]);
   const [ranking,setRanking]=useState<Ranking[]>([]);
-  const [allHistory,setAllHistory]=useState<(Solve & {memberName:string;username:string})[]>([]);
+  const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
+  const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
+  const [puzzleType,setPuzzleType]=useState<PuzzleType>("3x3");
+  const [scramble,setScramble]=useState(() => makeScramble("3x3"));
+  const [timerMode,setTimerMode]=useState<TimerMode>("ready");
   const [startedAt,setStartedAt]=useState<number|null>(null);
+  const [inspectionStartedAt,setInspectionStartedAt]=useState<number|null>(null);
   const [elapsedMs,setElapsedMs]=useState(0);
-  const [scramble,setScramble]=useState(makeScramble);
+  const [inspectionElapsedMs,setInspectionElapsedMs]=useState(0);
   const [penalty,setPenalty]=useState<Penalty>("none");
+  const [inspectionEnabled,setInspectionEnabled]=useState(false);
+  const [inspectionAutoPenalty,setInspectionAutoPenalty]=useState(true);
   const [note,setNote]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
-  const pb=solves.map(effectiveTime).filter(Number.isFinite).reduce<number|null>((best,value)=>best===null||value<best?value:best,null);
-  const ao5=averageOf(solves.slice(0,5));
-  const ao12=averageOf(solves.slice(0,12));
-  const bestAo5=bestAverage(solves,5);
-  const bestAo12=bestAverage(solves,12);
-  const trend=solves.slice(0,12).reverse();
+  const threeByThreeSolves=useMemo(()=>solves.filter(solve=>solve.puzzle_type==="3x3"),[solves]);
+  const historySolves=solves.filter(solve=>solve.puzzle_type===historyType);
+  const pb=threeByThreeSolves.map(effectiveTime).filter(Number.isFinite).reduce<number|null>((best,value)=>best===null||value<best?value:best,null);
+  const ao5=averageOf(threeByThreeSolves.slice(0,5));
+  const ao12=averageOf(threeByThreeSolves.slice(0,12));
+  const bestAo5=bestAverage(threeByThreeSolves,5);
+  const bestAo12=bestAverage(threeByThreeSolves,12);
+  const chartSolves=threeByThreeSolves.slice().reverse();
+  const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
+  const displayHistory=tab==="all"&&canSeeAll?allHistory:historySolves.map(row=>({...row,memberName:"Bạn",username:""}));
+  const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
+  const inspectionPenalty=inspectionElapsedMs>=17000?"dnf":inspectionElapsedMs>=15000?"plus2":"none";
 
   const loadData=useCallback(async(id:string,roles:string[])=>{
     setLoading(true);setError("");
@@ -107,9 +195,9 @@ export default function AchievementsPage() {
       setSolves([]);setRanking([]);setLoading(false);return;
     }
     const ownRows:Solve[]=[];
-    for(let offset=0;offset<5000;offset+=500){
+    for(let offset=0;;offset+=500){
       const {data,error:queryError}=await supabase.from("solves")
-        .select("id,profile_id,time_ms,penalty,note,scramble,solved_at")
+        .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
         .eq("profile_id",id).order("solved_at",{ascending:false}).order("id",{ascending:false})
         .range(offset,offset+499);
       if(queryError){setError(queryError.message);break;}
@@ -120,6 +208,11 @@ export default function AchievementsPage() {
     const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
     if(boardError)setError(boardError.message);
     setRanking((board??[]) as Ranking[]);
+    const {data:prefs,error:prefsError}=await supabase.from("solve_preferences")
+      .select("inspection_enabled,inspection_auto_penalty").eq("profile_id",id).maybeSingle();
+    if(prefsError)setError(prefsError.message);
+    setInspectionEnabled(prefs?.inspection_enabled??false);
+    setInspectionAutoPenalty(prefs?.inspection_auto_penalty??true);
     setLoading(false);
   },[supabase]);
 
@@ -140,22 +233,67 @@ export default function AchievementsPage() {
   },[supabase,loadData]);
 
   useEffect(()=>{
-    if(startedAt===null)return;
+    if(timerMode!=="running"||startedAt===null)return;
     const interval=window.setInterval(()=>setElapsedMs(Date.now()-startedAt),20);
     return()=>window.clearInterval(interval);
-  },[startedAt]);
+  },[timerMode,startedAt]);
 
+  useEffect(()=>{
+    if(timerMode!=="inspection"||inspectionStartedAt===null)return;
+    const tick=()=>{
+      const elapsed=Date.now()-inspectionStartedAt;
+      setInspectionElapsedMs(elapsed);
+      if(inspectionAutoPenalty){
+        if(elapsed>=17000)setPenalty("dnf");
+        else if(elapsed>=15000)setPenalty("plus2");
+      }
+    };
+    tick();
+    const interval=window.setInterval(tick,40);
+    return()=>window.clearInterval(interval);
+  },[timerMode,inspectionStartedAt,inspectionAutoPenalty]);
+
+  function resetTimer(){
+    setTimerMode("ready");setStartedAt(null);setInspectionStartedAt(null);
+    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");setNote("");
+  }
+  function startInspection(){
+    resetTimer();
+    setTimerMode("inspection");setInspectionStartedAt(Date.now());
+  }
+  function startSolving(){
+    if(timerMode==="inspection"&&inspectionStartedAt!==null&&inspectionAutoPenalty){
+      const duration=Date.now()-inspectionStartedAt;
+      setPenalty(duration>=17000?"dnf":duration>=15000?"plus2":"none");
+      setInspectionElapsedMs(duration);
+    }else if(timerMode==="ready"||timerMode==="stopped"){
+      setPenalty("none");
+    }
+    setTimerMode("running");setStartedAt(Date.now());
+  }
+  function stopSolving(){
+    if(startedAt===null)return;
+    setElapsedMs(Date.now()-startedAt);setStartedAt(null);setTimerMode("stopped");
+  }
+  async function savePreference(nextInspection:boolean,nextAutoPenalty:boolean){
+    setInspectionEnabled(nextInspection);setInspectionAutoPenalty(nextAutoPenalty);
+    if(!userId)return;
+    const {error:saveError}=await supabase.from("solve_preferences").upsert({
+      profile_id:userId,inspection_enabled:nextInspection,inspection_auto_penalty:nextAutoPenalty,updated_at:new Date().toISOString(),
+    },{onConflict:"profile_id"});
+    if(saveError)setError(saveError.message);
+  }
   async function saveSolve(){
-    if(!userId||startedAt!==null||elapsedMs<=0)return;
+    if(!userId||timerMode!=="stopped"||elapsedMs<=0)return;
     setBusy(true);setError("");setNotice("");
     const {error:insertError}=await supabase.from("solves").insert({
       profile_id:userId,time_ms:Math.round(elapsedMs),penalty,note:note.trim(),
-      scramble,solved_at:new Date().toISOString(),
+      scramble,puzzle_type:puzzleType,solved_at:new Date().toISOString(),
     });
     if(insertError)setError(insertError.message);
     else{
-      setNotice("Đã lưu lượt giải vào lịch sử cá nhân.");
-      setElapsedMs(0);setPenalty("none");setNote("");setScramble(makeScramble());
+      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + " vào lịch sử riêng của loại Rubik này.");
+      resetTimer();setScramble(makeScramble(puzzleType));
       await loadData(userId,roleIds);
     }
     setBusy(false);
@@ -165,9 +303,9 @@ export default function AchievementsPage() {
     if(!canSeeAll)return;
     setBusy(true);setError("");
     const rows:Solve[]=[];
-    for(let offset=0;offset<5000;offset+=500){
+    for(let offset=0;;offset+=500){
       const {data,error:queryError}=await supabase.from("solves")
-        .select("id,profile_id,time_ms,penalty,note,scramble,solved_at")
+        .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
         .order("solved_at",{ascending:false}).range(offset,offset+499);
       if(queryError){setError(queryError.message);break;}
       const batch=(data??[]) as Solve[];rows.push(...batch);
@@ -180,8 +318,9 @@ export default function AchievementsPage() {
     setBusy(false);
   }
 
-  const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
-  const displayHistory=tab==="all"&&canSeeAll?allHistory:solves.map(row=>({...row,memberName:"Bạn",username:""}));
+  async function changePuzzleType(next: PuzzleType){
+    setPuzzleType(next);setScramble(makeScramble(next));resetTimer();
+  }
 
   return (
     <main className="section-page achievements-page">
@@ -190,23 +329,60 @@ export default function AchievementsPage() {
         <header className="section-heading">
           <span className="leadership-kicker">THE SCRAMBLED · PERFORMANCE</span>
           <h1>Thành tích &amp; Bảng xếp hạng</h1>
-          <p>Ghi lại từng lượt giải, theo dõi PB, Ao5, Ao12 và thứ hạng Sub theo dữ liệu thực.</p>
+          <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12, biểu đồ và bảng xếp hạng chỉ tính lượt 3×3.</p>
         </header>
         {!userId ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Đăng nhập để theo dõi thành tích</h2><p>Thành tích cá nhân và bảng xếp hạng dành cho thành viên đã được cấp quyền phù hợp.</p><Link className="primary" href="/login">Đăng nhập</Link></section> :
         !allowed ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Chưa được cấp quyền xem thành tích</h2><p>Leader cần cấp thẻ Speedcuber hoặc vai trò chuyên môn phù hợp trong mục Tài khoản.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section> :
         <>
           {error&&<div className="auth-error">{error}</div>}
-          {notice&&<div className="auth-success">{notice}</div>}
+          {notice&&<div className="auth-success"><CheckCircle2 size={17}/>{notice}</div>}
           <section className="panel timer-panel">
-            <div className="timer-panel-head"><div><span className="leadership-label">PERSONAL TIMER</span><h2><Timer size={22}/> Đồng hồ luyện tập</h2></div><button className="secondary" onClick={()=>{setScramble(makeScramble());setElapsedMs(0);setPenalty("none");}} disabled={startedAt!==null}><RefreshCw size={15}/> Scramble mới</button></div>
-            <div className="scramble-box"><small>3×3 SCRAMBLE</small><p>{scramble}</p></div>
-            <div className="timer-digits">{formatClock(elapsedMs)}</div>
-            <div className="timer-controls">
-              {startedAt===null?<button className="primary timer-main-action" onClick={()=>{setElapsedMs(0);setStartedAt(Date.now());}}><Play size={19}/> Bắt đầu</button>:
-                <button className="primary timer-main-action stop" onClick={()=>{setElapsedMs(Date.now()-startedAt);setStartedAt(null);}}><Pause size={19}/> Dừng lượt giải</button>}
-              <button className="secondary" onClick={()=>{setStartedAt(null);setElapsedMs(0);}} disabled={startedAt!==null&&elapsedMs===0}>Đặt lại</button>
+            <div className="timer-panel-head">
+              <div><span className="leadership-label">PERSONAL TIMER</span><h2><Timer size={22}/> Đồng hồ luyện tập</h2></div>
+              <button className="secondary" onClick={()=>{resetTimer();setScramble(makeScramble(puzzleType));}} disabled={timerMode==="running"||timerMode==="inspection"}><RefreshCw size={15}/> Scramble mới</button>
             </div>
-            {startedAt===null&&elapsedMs>0&&<div className="save-solve-panel">
+            <div className="puzzle-select-row">
+              <label>Loại Rubik
+                <select value={puzzleType} disabled={timerMode==="running"||timerMode==="inspection"} onChange={event=>void changePuzzleType(event.target.value as PuzzleType)}>
+                  {puzzleTypes.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+              <span className="puzzle-type-note">{puzzleType==="3x3"?"Được tính vào biểu đồ và bảng xếp hạng 3×3":"Được lưu riêng, không tính vào bảng xếp hạng 3×3"}</span>
+            </div>
+            <div className="scramble-box"><small>{puzzleLabel(puzzleType).toUpperCase()} · SCRAMBLE</small><p>{scramble}</p></div>
+            {timerMode==="inspection"?
+              <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
+                <small>INSPECTION · 15 GIÂY</small>
+                <strong>{inspectionElapsedMs>=17000?"DNF":inspectionElapsedMs>=15000?"+2":Math.ceil(inspectionRemaining/1000)}</strong>
+                <span>{inspectionElapsedMs>=17000?"Đã quá 17 giây · DNF tự động":inspectionElapsedMs>=15000?"Đã quá 15 giây · +2 tự động":"Bắt đầu giải trước khi hết giờ inspection"}</span>
+              </div>:
+              <div className="timer-digits">{formatClock(elapsedMs)}</div>}
+            <div className="timer-controls">
+              {timerMode==="running"?
+                <button className="primary timer-main-action stop" onClick={stopSolving}><Pause size={19}/> Dừng lượt giải</button>:
+                timerMode==="inspection"?
+                <button className="primary timer-main-action" onClick={startSolving}><Play size={19}/> Bắt đầu giải {inspectionAutoPenalty&&penalty==="plus2"? "(+2)":inspectionAutoPenalty&&penalty==="dnf"?"(DNF)":""}</button>:
+                timerMode==="stopped"?
+                <button className="primary timer-main-action" onClick={startSolving} disabled>Đã dừng lượt giải</button>:
+                <button className="primary timer-main-action" onClick={()=>inspectionEnabled?startInspection():startSolving()}>
+                  {inspectionEnabled?<><Clock3 size={19}/> Inspection</>:<><Play size={19}/> Bắt đầu</>}
+                </button>}
+              {timerMode==="ready"&&inspectionEnabled&&<button className="secondary" onClick={startSolving}><Play size={16}/> Bỏ qua Inspection</button>}
+              {timerMode!=="running"&&timerMode!=="inspection"&&<button className="secondary" onClick={resetTimer}>Đặt lại</button>}
+              {timerMode==="inspection"&&<button className="secondary" onClick={resetTimer}>Hủy Inspection</button>}
+            </div>
+            <details className="timer-settings">
+              <summary><Settings2 size={16}/> Cài đặt đồng hồ cá nhân</summary>
+              <label className="timer-setting-row">
+                <span><strong>Bật Inspection 15 giây</strong><small>Thêm bước kiểm tra trước khi bắt đầu lượt giải.</small></span>
+                <input type="checkbox" checked={inspectionEnabled} disabled={timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(event.target.checked,inspectionAutoPenalty)}/>
+              </label>
+              <label className="timer-setting-row">
+                <span><strong>Tự động áp dụng phạt</strong><small>Trên 15 giây: +2. Trên 17 giây: DNF.</small></span>
+                <input type="checkbox" checked={inspectionAutoPenalty} disabled={!inspectionEnabled||timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(inspectionEnabled,event.target.checked)}/>
+              </label>
+            </details>
+            {timerMode==="stopped"&&<div className="save-solve-panel">
               <div className="penalty-selector" aria-label="Áp dụng phạt">
                 <button className={penalty==="none"?"selected":""} onClick={()=>setPenalty("none")}>OK</button>
                 <button className={penalty==="plus2"?"selected":""} onClick={()=>setPenalty("plus2")}>+2 giây</button>
@@ -218,38 +394,48 @@ export default function AchievementsPage() {
           </section>
 
           <nav className="achievement-tabs">
-            <button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}><BarChart3 size={16}/> Tổng quan</button>
-            <button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><History size={16}/> Lịch sử của tôi</button>
-            <button className={tab==="ranking"?"active":""} onClick={()=>setTab("ranking")}><Trophy size={16}/> Bảng xếp hạng</button>
+            <button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}><BarChart3 size={16}/> Tổng quan 3×3</button>
+            <button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><History size={16}/> Lịch sử đã giải</button>
+            <button className={tab==="ranking"?"active":""} onClick={()=>setTab("ranking")}><Trophy size={16}/> Bảng xếp hạng 3×3</button>
             {canSeeAll&&<button className={tab==="all"?"active":""} onClick={()=>{setTab("all");if(allHistory.length===0)void loadFullHistory();}}><Crown size={16}/> Toàn bộ lịch sử</button>}
           </nav>
 
           {loading?<div className="panel section-loading"><LoaderCircle className="auth-spin"/> Đang tải dữ liệu thành tích...</div>:
           tab==="overview"?<div className="achievement-overview">
             <div className="achievement-stat-grid">
-              <article className="panel achievement-stat"><small>PERSONAL BEST</small><strong>{formatTime(pb)}</strong><span>Lượt giải đơn nhanh nhất</span></article>
-              <article className="panel achievement-stat"><small>AO5 HIỆN TẠI</small><strong>{formatTime(ao5)}</strong><span>{solves.length>=5?"5 lượt gần nhất":"Cần ít nhất 5 lượt giải"}</span></article>
-              <article className="panel achievement-stat"><small>AO12 HIỆN TẠI</small><strong>{formatTime(ao12)}</strong><span>{solves.length>=12?"12 lượt gần nhất":"Cần ít nhất 12 lượt giải"}</span></article>
-              <article className="panel achievement-stat"><small>TỔNG LƯỢT GIẢI</small><strong>{solves.length}</strong><span>Đã lưu trong tài khoản</span></article>
+              <article className="panel achievement-stat"><small>PERSONAL BEST · 3×3</small><strong>{formatTime(pb)}</strong><span>Lượt giải đơn nhanh nhất</span></article>
+              <article className="panel achievement-stat"><small>AO5 HIỆN TẠI · 3×3</small><strong>{formatTime(ao5)}</strong><span>{threeByThreeSolves.length>=5?"5 lượt 3×3 gần nhất":"Cần ít nhất 5 lượt 3×3"}</span></article>
+              <article className="panel achievement-stat"><small>AO12 HIỆN TẠI · 3×3</small><strong>{formatTime(ao12)}</strong><span>{threeByThreeSolves.length>=12?"12 lượt 3×3 gần nhất":"Cần ít nhất 12 lượt 3×3"}</span></article>
+              <article className="panel achievement-stat"><small>TỔNG LƯỢT 3×3</small><strong>{threeByThreeSolves.length}</strong><span>Không tính các loại Rubik khác</span></article>
             </div>
             <div className="panel achievement-chart-panel">
-              <div className="achievement-panel-title"><div><span className="leadership-label">RECENT PERFORMANCE</span><h2>Diễn biến 12 lượt gần nhất</h2></div><span className="muted">Thấp hơn là tốt hơn</span></div>
-              {trend.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu để vẽ biểu đồ. Hãy dùng đồng hồ phía trên và lưu lượt giải đầu tiên.</div>:
-                <div className="achievement-chart" role="img" aria-label="Biểu đồ thời gian các lượt giải gần đây">
-                  {trend.map((solve,index)=>{const value=effectiveTime(solve);const finite=Number.isFinite(value);const values=trend.map(effectiveTime).filter(Number.isFinite);const max=Math.max(...values,1);const height=finite?Math.max(8,100-value/max*88):8;return <div className="achievement-chart-column" key={solve.id}><div className={"achievement-chart-bar"+(solve.penalty==="dnf"?" dnf":"")} style={{height:height+"%"}}/><small>{formatTime(finite?value:null)}</small><span>{index+1}</span></div>;})}
+              <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ toàn bộ lượt giải từ đầu</h2><p className="muted">Đang hiển thị {chartSolves.length} lượt 3×3, theo thứ tự từ cũ đến mới.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
+              {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
+                <div className="achievement-chart-scroll">
+                  <div className="achievement-chart full-history-chart" role="img" aria-label="Biểu đồ tất cả lượt giải 3x3 từ đầu">
+                    {chartSolves.map((solve,index)=>{const value=effectiveTime(solve);const finite=Number.isFinite(value);const values=chartSolves.map(effectiveTime).filter(Number.isFinite);const max=Math.max(...values,1);const height=finite?Math.max(5,100-value/max*88):5;return <div className="achievement-chart-column" key={solve.id} title={"Lượt "+(index+1)+" · "+(solve.penalty==="dnf"?"DNF":formatTime(value))+" · "+new Date(solve.solved_at).toLocaleString("vi-VN")}><div className={"achievement-chart-bar"+(solve.penalty==="dnf"?" dnf":"")} style={{height:height+"%"}}/><small>{formatTime(finite?value:null)}</small><span>{index+1}</span></div>;})}
+                  </div>
                 </div>}
             </div>
-            <div className="panel achievement-best-panel"><div><h2>Kỷ lục trung bình</h2><p className="muted">Best Ao5/Ao12 từ các nhóm lượt giải liên tiếp đã lưu</p></div><div className="achievement-best-values"><span><small>Best Ao5</small><strong>{formatTime(bestAo5)}</strong></span><span><small>Best Ao12</small><strong>{formatTime(bestAo12)}</strong></span></div></div>
+            <div className="panel achievement-best-panel"><div><h2>Kỷ lục trung bình 3×3</h2><p className="muted">Best Ao5/Ao12 trên tất cả nhóm lượt giải 3×3 đã lưu</p></div><div className="achievement-best-values"><span><small>Best Ao5</small><strong>{formatTime(bestAo5)}</strong></span><span><small>Best Ao12</small><strong>{formatTime(bestAo12)}</strong></span></div></div>
           </div>:
-          tab==="history"||tab==="all"?<section className="panel achievement-history-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">{tab==="all"?"ADMIN HISTORY":"PERSONAL LOG"}</span><h2>{tab==="all"?"Lịch sử giải của toàn bộ thành viên":"Lịch sử lượt giải của tôi"}</h2></div><span className="club-count">{displayHistory.length} lượt</span></div>
-            {displayHistory.length===0?<div className="achievement-chart-empty">Chưa có lượt giải nào được lưu.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Kết quả</th><th>Phạt</th><th>Ghi chú</th></tr></thead><tbody>{displayHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong>{row.username&&<small>@{row.username}</small>}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td>{row.note||"—"}</td></tr>)}</tbody></table></div>}
+          tab==="history"?<section className="panel achievement-history-panel">
+            <div className="achievement-panel-title"><div><span className="leadership-label">PUZZLE-SPECIFIC HISTORY</span><h2>Lịch sử giải theo loại Rubik</h2><p className="muted">Mỗi loại Rubik có một danh sách lịch sử riêng.</p></div></div>
+            <div className="history-puzzle-tabs">{puzzleTypes.map(item=><button className={historyType===item.id?"active":""} key={item.id} onClick={()=>setHistoryType(item.id)}>{item.label}</button>)}</div>
+            <div className="achievement-panel-title"><strong>{puzzleLabel(historyType)}</strong><span className="club-count">{historySolves.length} lượt</span></div>
+            {historySolves.length===0?<div className="achievement-chart-empty">Chưa có lượt {puzzleLabel(historyType)} nào được lưu.</div>:
+              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>#</th><th>Thời gian</th><th>Kết quả</th><th>Phạt</th><th>Scramble</th><th>Ghi chú</th></tr></thead><tbody>{historySolves.map((row,index)=><tr key={row.id}><td>{historySolves.length-index}</td><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td className="scramble-cell" title={row.scramble}>{row.scramble||"—"}</td><td>{row.note||"—"}</td></tr>)}</tbody></table></div>}
+          </section>:
+          tab==="all"?<section className="panel achievement-history-panel">
+            <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Khu vực dành cho Leader và Head Speedcuber, gồm tất cả loại Rubik.</p></div><span className="club-count">{allHistory.length} lượt</span></div>
+            {busy&&<p className="muted">Đang tải lịch sử...</p>}
+            {allHistory.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu lịch sử.</div>:
+              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Ghi chú</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td>{row.note||"—"}</td></tr>)}</tbody></table></div>}
           </section>:
           <section className="panel achievement-ranking-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Xếp theo Ao5 hiện tại; PB đơn và Ao12 được hiển thị kèm để đối chiếu.</p></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
-            {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Mốc</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className="speed-band">{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
+            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo Ao5 hiện tại; PB đơn và Ao12 hiển thị để đối chiếu.</p></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
+            {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
+              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Mốc</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className="speed-band">{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
           </section>}
         </>}
       </div>
