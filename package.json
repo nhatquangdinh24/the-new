@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "supabase:apply-auth-templates": "node scripts/apply-supabase-auth-templates.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
