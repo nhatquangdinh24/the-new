@@ -827,3 +827,8 @@
  .full-history-chart{min-height:190px}
  .full-history-chart .achievement-chart-column{min-height:155px}
 }
+
+@media(min-width:761px) and (max-width:1050px){
+ .topbar>.brand{min-width:0!important;flex:none!important}
+ .topbar>.home-account{min-width:0;max-width:145px}
+}
