@@ -241,14 +241,6 @@ export default function AccountPage() {
     setBusy(false);
   }
 
-  async function signOut() {
-    setBusy(true);
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) setError(signOutError.message);
-    else window.location.assign("/");
-    setBusy(false);
-  }
-
   async function addRole(member: Member) {
     if (!roleToAdd || roleToAdd === "unclassified") return;
     setBusy(true); setError("");
@@ -382,7 +374,6 @@ export default function AccountPage() {
         <Link href="/" className="auth-back"><ArrowLeft size={17}/> Trang chủ</Link>
         <header className="account-heading">
           <div><span className="leadership-kicker">THE SCRAMBLED · ACCOUNT</span><h1>Tài khoản</h1><p>Hồ sơ cá nhân, thẻ chức vụ và các thiết lập bảo mật.</p></div>
-          <button className="secondary account-signout" onClick={signOut} disabled={busy}><LogOut size={16}/> Đăng xuất</button>
         </header>
         {error && <div className="auth-error"><CircleAlert size={18}/>{error}</div>}
         {notice && <div className="auth-success"><CheckCircle2 size={18}/>{notice}</div>}
