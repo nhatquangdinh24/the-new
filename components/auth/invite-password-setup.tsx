@@ -27,12 +27,28 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // With Supabase's default ConfirmationURL and the browser client's
-    // implicit flow, Supabase verifies the link and redirects to Site URL
-    // with the signed-in session and its auth type in the URL hash.
+    // Supabase's standard ConfirmationURL verifies the invite on Supabase Auth,
+    // then redirects to Site URL with the session and type in the URL hash.
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
     const authType = query.get("type") ?? fragment.get("type");
+    const callbackError =
+      fragment.get("error_description") ??
+      query.get("error_description") ??
+      fragment.get("error") ??
+      query.get("error");
+
+    if (callbackError) {
+      const errorCode = fragment.get("error_code") ?? query.get("error_code");
+      setError(
+        errorCode === "otp_expired"
+          ? "Liên kết mời đã hết hạn hoặc đã được mở trước đó. Hãy yêu cầu gửi lời mời mới trong Supabase."
+          : `Supabase chưa xác minh được lời mời: ${callbackError}`
+      );
+      setState("error");
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
 
     const isInvite = authType === "invite";
     const isSignup = authType === "signup";
@@ -41,36 +57,55 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
     let active = true;
     setState(isInvite ? "checking_invite" : "checking_signup");
 
-    // Capture the type before initializing Supabase. The client then detects
-    // and persists the returned access/refresh tokens from the URL hash.
-    const supabase = createClient();
-    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-      if (!active) return;
+    // The shared supabase-js browser client consumes the standard implicit-flow
+    // access/refresh token hash before getSession() resolves.
+    void (async () => {
+      try {
+        const supabase = createClient();
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (!active) return;
 
-      if (sessionError || !data.session) {
+        if (sessionError || !data.session) {
+          setError(
+            isInvite
+              ? "Supabase chưa trả về phiên đã xác minh. Lời mời có thể hết hạn, đã bị mở trước đó hoặc mẫu email/đường dẫn xác minh chưa đúng. Hãy gửi lại lời mời sau khi kiểm tra mẫu Invite user."
+              : "Supabase chưa trả về phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu gửi lại email xác nhận."
+          );
+          setState("error");
+          window.history.replaceState({}, document.title, window.location.pathname);
+          return;
+        }
+
+        const user = data.session.user;
+        if (!user.email_confirmed_at) {
+          setError("Máy chủ Supabase chưa đánh dấu email là đã xác minh. Website không thể coi lời mời là đã chấp nhận. Hãy gửi lại lời mời sau khi kiểm tra liên kết ConfirmationURL mặc định.");
+          setState("error");
+          window.history.replaceState({}, document.title, window.location.pathname);
+          return;
+        }
+
+        setEmail(user.email ?? "");
+        // Remove callback tokens from the address bar after Supabase has
+        // persisted the session. Never leave access/refresh tokens in history.
+        window.history.replaceState({}, document.title, window.location.pathname);
+
+        if (isInvite) {
+          setState("password");
+          return;
+        }
+
+        setState("signup_done");
+      } catch (callbackFailure) {
+        if (!active) return;
         setError(
-          isInvite
-            ? "Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới."
-            : "Không nhận được phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu gửi lại email xác nhận."
+          callbackFailure instanceof Error
+            ? `Không thể hoàn tất xác minh trên trình duyệt: ${callbackFailure.message}`
+            : "Không thể hoàn tất xác minh. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lại email xác nhận."
         );
         setState("error");
-        return;
+        window.history.replaceState({}, document.title, window.location.pathname);
       }
-
-      setEmail(data.session.user.email ?? "");
-
-      if (isInvite) {
-        setState("password");
-        return;
-      }
-
-      window.history.replaceState({}, document.title, window.location.pathname);
-      setState("signup_done");
-    }).catch(() => {
-      if (!active) return;
-      setError("Không thể hoàn tất xác minh. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lại email xác nhận.");
-      setState("error");
-    });
+    })();
 
     return () => { active = false; };
   }, []);
