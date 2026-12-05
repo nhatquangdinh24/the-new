@@ -958,3 +958,22 @@
 .ranking-member-name.sub-30-plus,.speed-band.sub-30-plus,.ranking-sub-legend .sub-30-plus{color:#f4f5f7}
 .ranking-member-name.sub-unranked,.speed-band.sub-unranked{color:#aab6c8}
 .speed-band{border:1px solid currentColor;background:#ffffff0b}
+
+/* A staggered layer-like shuffle motion for the homepage cube stickers. */
+.cube-stage.scrambled .face i:not(.club-cube-sticker){
+  backface-visibility:visible;
+  animation:cube-sticker-layer-turn 760ms cubic-bezier(.2,.72,.25,1) both;
+  transform-style:preserve-3d;
+}
+.cube-stage.scrambled .face i:nth-child(3n+1){animation-delay:0ms}
+.cube-stage.scrambled .face i:nth-child(3n+2){animation-delay:75ms}
+.cube-stage.scrambled .face i:nth-child(3n){animation-delay:145ms}
+@keyframes cube-sticker-layer-turn{
+  0%{transform:rotateY(0deg) translateZ(0) scale(1)}
+  28%{transform:rotateY(82deg) translateZ(5px) scale(.92)}
+  58%{transform:rotateX(-48deg) translateZ(8px) scale(.94)}
+  100%{transform:rotateY(0deg) translateZ(0) scale(1)}
+}
+@media(prefers-reduced-motion:reduce){
+ .cube-stage.scrambled .face i:not(.club-cube-sticker){animation:none}
+}
