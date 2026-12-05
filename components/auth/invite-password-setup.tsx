@@ -7,7 +7,7 @@ import { createClient } from "../../lib/supabase";
 
 type AuthReturnState =
   | "none"
-  | "confirming_signup"
+  | "checking_return"
   | "signup_done"
   | "checking_invite"
   | "password"
@@ -17,9 +17,28 @@ type AuthReturnState =
   | "invite_done"
   | "error";
 
-// The UI uses this email only to decide whether to request the special bootstrap
-// step. The Edge Function independently validates the immutable user ID + email.
 const INITIAL_LEADER_EMAIL = "nhatquangdinh24@gmail.com";
+
+// The amr claim distinguishes standard PKCE email signup from an invitation
+// when Supabase returns to Site URL with an authorization code in the query.
+// This is UI routing only; privileged activation is independently verified by
+// the finalize-initial-leader Edge Function.
+function getAuthMethods(accessToken: string): string[] {
+  try {
+    const encoded = accessToken.split(".")[1];
+    if (!encoded) return [];
+    const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded)) as {
+      amr?: Array<string | { method?: string }>;
+    };
+    return Array.isArray(payload.amr)
+      ? payload.amr.map(item => typeof item === "string" ? item : item?.method ?? "")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 export default function InvitePasswordSetup({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthReturnState>("none");
@@ -29,61 +48,72 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
   const [error, setError] = useState("");
 
   useEffect(() => {
-    // Standard Supabase links return to Site URL with an auth type in the hash.
-    // Read it before creating the browser client, which may consume the hash.
+    // Standard Supabase email links may return with type in the hash, or
+    // with an authorization code in the query when PKCE is used.
     const query = new URLSearchParams(window.location.search);
     const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const authType = query.get("type") ?? fragment.get("type");
+    const explicitType = query.get("type") ?? fragment.get("type");
+    const explicitInvite = explicitType === "invite";
+    const explicitSignup = explicitType === "signup";
+    const hasPkceCode = query.has("code");
 
-    const isInvite = authType === "invite";
-    const isSignupConfirmation = authType === "signup";
-
-    if (!isInvite && !isSignupConfirmation) return;
+    if (!explicitInvite && !explicitSignup && !hasPkceCode) return;
 
     let active = true;
     const supabase = createClient();
 
-    if (isSignupConfirmation) {
-      setState("confirming_signup");
-      void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-        if (!active) return;
+    if (hasPkceCode && !explicitInvite && !explicitSignup) {
+      setState("checking_return");
+    } else if (explicitInvite) {
+      setState("checking_invite");
+    } else {
+      setState("checking_return");
+    }
 
-        if (sessionError || !data.session) {
-          const description = fragment.get("error_description") ?? query.get("error_description");
-          setError(
-            description
-              ? decodeURIComponent(description.replace(/\+/g, " "))
-              : "Không nhận được phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu gửi lại email xác nhận."
-          );
-          setState("error");
+    void supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!active) return;
+
+      if (sessionError || !data.session) {
+        if (!explicitInvite && !explicitSignup) {
+          setState("none");
           return;
         }
+        setError(
+          explicitInvite
+            ? "Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới."
+            : "Không nhận được phiên xác nhận email. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập hoặc yêu cầu gửi lại email xác nhận."
+        );
+        setState("error");
+        return;
+      }
 
+      const methods = getAuthMethods(data.session.access_token);
+      const isInviteReturn = explicitInvite || methods.includes("invite");
+      const isSignupReturn = explicitSignup || methods.includes("email/signup");
+
+      if (isInviteReturn) {
+        setEmail(data.session.user.email ?? "");
+        setState("password");
+        return;
+      }
+
+      if (isSignupReturn) {
         setEmail(data.session.user.email ?? "");
         window.history.replaceState({}, document.title, window.location.pathname);
         setState("signup_done");
-      }).catch(() => {
-        if (!active) return;
-        setError("Không thể hoàn tất xác nhận email. Vui lòng mở lại liên kết trong email hoặc đăng nhập để thử lại.");
-        setState("error");
-      });
-    } else {
-      setState("checking_invite");
-      void supabase.auth.getSession().then(({ data, error: sessionError }) => {
-        if (!active) return;
-        if (sessionError || !data.session) {
-          setError("Không nhận được phiên mời hợp lệ. Liên kết có thể đã hết hạn hoặc đã được sử dụng. Vui lòng yêu cầu quản trị viên gửi lời mời mới.");
-          setState("error");
-          return;
-        }
-        setEmail(data.session.user.email ?? "");
-        setState("password");
-      }).catch(() => {
-        if (!active) return;
-        setError("Không thể xác minh phiên mời. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lời mời mới.");
-        setState("error");
-      });
-    }
+        return;
+      }
+
+      setState("none");
+    }).catch(() => {
+      if (!active) return;
+      if (!explicitInvite && !explicitSignup) {
+        setState("none");
+        return;
+      }
+      setError("Không thể hoàn tất xác minh. Vui lòng mở lại liên kết trong email hoặc yêu cầu gửi lại email xác nhận.");
+      setState("error");
+    });
 
     return () => { active = false; };
   }, []);
@@ -137,8 +167,6 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
     const invitedEmail = (data.user?.email ?? email).toLowerCase();
     if (invitedEmail === INITIAL_LEADER_EMAIL) {
-      // Only the designated initial Leader enters the privileged bootstrap step.
-      // All other invited accounts remain pending for normal admin approval.
       await activateInitialLeader();
       return;
     }
@@ -149,7 +177,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
 
   if (state === "none") return <>{children}</>;
 
-  const isSignupReturn = state === "confirming_signup" || state === "signup_done";
+  const isSignupReturn = state === "checking_return" || state === "signup_done";
 
   return (
     <main className="auth-page">
@@ -158,10 +186,10 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
         <h1>
           {state === "signup_done"
             ? "Xác nhận email thành công"
-            : state === "confirming_signup"
-              ? "Đang xác nhận email"
-              : state === "invite_done"
-                ? "Hoàn tất lời mời"
+            : state === "invite_done"
+              ? "Hoàn tất lời mời"
+              : isSignupReturn
+                ? "Đang xác nhận email"
                 : "Chấp nhận lời mời"}
         </h1>
         <p className="auth-intro">
@@ -172,10 +200,10 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
               : "Bạn đang hoàn tất lời mời tham gia THE SCRAMBLE."}
         </p>
 
-        {(state === "confirming_signup" || state === "checking_invite") && (
+        {(state === "checking_return" || state === "checking_invite") && (
           <p className="auth-progress">
             <LoaderCircle className="auth-spin" size={19} />
-            {state === "confirming_signup" ? "Đang xác minh email đăng ký..." : "Đang xác minh lời mời..."}
+            {state === "checking_invite" ? "Đang xác minh lời mời..." : "Đang xác minh email..."}
           </p>
         )}
 
@@ -209,7 +237,7 @@ export default function InvitePasswordSetup({ children }: { children: ReactNode 
             <div className="auth-success">
               <CheckCircle2 size={20} />
               {state === "signup_done"
-                ? "Email đã được xác minh. Tài khoản của bạn đã sẵn sàng; trạng thái thành viên sẽ chờ quản trị viên phê duyệt."
+                ? "Email đã được xác minh. Tài khoản của bạn đã được tạo và đang chờ quản trị viên phê duyệt."
                 : "Mật khẩu đã được thiết lập. Phiên đăng nhập đã sẵn sàng."}
             </div>
             <Link className="primary wide auth-action" href="/">Vào website</Link>
