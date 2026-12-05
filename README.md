@@ -47,7 +47,7 @@ The email/password sign-in and sign-up forms now use Supabase Auth. Google sign-
 
 The application code is deployed, but hosted Supabase keeps email templates in a separate Auth configuration. The following one-time script updates **only** the Invite user and Confirm signup subjects/content, then reads the saved values back and verifies them. It refuses to patch anything if the Supabase Site URL is not `https://the-new-brown.vercel.app`.
 
-1. Create a **scoped Personal Access Token** in [Supabase Access Tokens](https://supabase.com/dashboard/account/tokens), scoped only to project `wcpkzfiyobpbgabmjuvb`, with **Project Settings → Read-write**. Your Supabase account must already have permission to update project settings. Do not use a classic full-access token for this one-time task.
+1. Create a **scoped Personal Access Token** in [Supabase Access Tokens](https://supabase.com/dashboard/account/tokens), scoped only to project `wcpkzfiyobpbgabmjuvb`, with both **Auth config → Read and write** and **Project settings → Read and write**. Supabase requires both permissions for the Auth configuration update endpoint; your own account role must also include them. Your Supabase account must already have permission to update project settings. Do not use a classic full-access token for this one-time task.
 2. From the repository root in Windows PowerShell, run the commands below. The token is entered as a secure prompt and is not saved in the repository or printed.
 
 ```powershell
