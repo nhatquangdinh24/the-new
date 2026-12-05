@@ -42,6 +42,7 @@ export default function ClubWorkspacePage() {
   const [busy, setBusy] = useState(false);
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("Thành viên");
   const [profileStatus, setProfileStatus] = useState("");
   const [roleIds, setRoleIds] = useState<string[]>([]);
@@ -114,15 +115,16 @@ export default function ClubWorkspacePage() {
 
   const loadIdentity = useCallback(async (user: { id: string; email?: string } | null) => {
     if (!user) {
-      setUserId(""); setEmail(""); setDisplayName("Thành viên"); setProfileStatus(""); setRoleIds([]);
+      setUserId(""); setEmail(""); setUsername(""); setDisplayName("Thành viên"); setProfileStatus(""); setRoleIds([]);
       setAuthLoading(false); return;
     }
     setUserId(user.id); setEmail(user.email ?? "");
     const [profileResult, rolesResult, catalogResult] = await Promise.all([
-      supabase.from("profiles").select("display_name,status").eq("id", user.id).maybeSingle(),
+      supabase.from("profiles").select("username,display_name,status").eq("id", user.id).maybeSingle(),
       supabase.from("profile_roles").select("role_id").eq("profile_id", user.id),
       supabase.from("roles").select("id,department"),
     ]);
+    setUsername(profileResult.data?.username ?? "");
     setDisplayName(profileResult.data?.display_name ?? user.email ?? "Thành viên");
     setProfileStatus(String(profileResult.data?.status ?? ""));
     setRoleIds((rolesResult.data ?? []).map(row => row.role_id));
@@ -368,7 +370,7 @@ export default function ClubWorkspacePage() {
     <main className="club-page">
       <div className="club-shell">
         <header className="club-header">
-          <div><Link href="/" className="auth-back"><ArrowLeft size={17}/> Trang chủ</Link><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1><p>Xin chào {displayName} · @{email ? (roleIds.includes("leader") ? "admin" : displayName) : displayName}{isLeader ? " · Leader" : ""}</p></div>
+          <div><Link href="/" className="auth-back"><ArrowLeft size={17}/> Trang chủ</Link><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1><p>Xin chào {displayName} · @{username}</p></div>
           <div className="club-header-actions"><Link className="secondary" href="/account">Tài khoản</Link><button className="secondary club-logout" onClick={signOut} disabled={busy}><LogOut size={16}/> Đăng xuất</button></div>
         </header>
         {error && <div className="auth-error"><CircleAlert size={18}/>{error}</div>}
