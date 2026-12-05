@@ -87,7 +87,7 @@ export default function SiteHeader() {
       <nav className={menuOpen ? "nav open" : "nav"} aria-label="Điều hướng chính">
         {items.map(item => (
           <Link key={item.href} href={item.href} className={isActive(item) ? "active" : ""}
-            onClick={() => { setMenuOpen(false); if (item.href === "/club?tab=chat") setActiveTab("chat"); else if (item.href === "/club?tab=announcements") setActiveTab("announcements"); }}>{item.label}</Link>
+            onClick={() => { setMenuOpen(false); const tab = item.href === "/club?tab=chat" ? "chat" : item.href === "/club?tab=announcements" ? "announcements" : ""; if (tab) { setActiveTab(tab); window.dispatchEvent(new CustomEvent("the-scrambled:club-tab", { detail: tab })); } }}>{item.label}</Link>
         ))}
       </nav>
       {account.loading ? <button className="primary login-btn" disabled>...</button> :
