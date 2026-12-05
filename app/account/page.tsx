@@ -146,8 +146,30 @@ export default function AccountPage() {
       setSuccessorId(current => current || (candidateResult.data?.[0]?.candidate_id ?? ""));
     } else {
       setMembers([]);
-      setHandoverRequests([]);
       setCandidates([]);
+      const { data: participantRequests, error: participantRequestError } = await supabase
+        .from("leader_handover_requests")
+        .select("id,from_profile_id,to_profile_id,status,message,requested_at,responded_at,completed_at")
+        .or(`from_profile_id.eq.${id},to_profile_id.eq.${id}`)
+        .order("requested_at", { ascending: false })
+        .limit(30);
+      if (participantRequestError) setError(participantRequestError.message);
+      const ownRequests = (participantRequests ?? []) as Handover[];
+      setHandoverRequests(ownRequests);
+      const counterpartIds = Array.from(new Set(ownRequests.map(row =>
+        row.from_profile_id === id ? row.to_profile_id : row.from_profile_id
+      )));
+      if (counterpartIds.length) {
+        const { data: counterpartProfiles } = await supabase
+          .from("profiles")
+          .select("id,username,display_name")
+          .in("id", counterpartIds);
+        const names: Record<string, string> = {};
+        for (const profile of counterpartProfiles ?? []) names[profile.id] = profile.display_name || profile.username;
+        setProfileNames(names);
+      } else {
+        setProfileNames({});
+      }
     }
     setLoading(false);
   }, [resolveAvatar, supabase]);
