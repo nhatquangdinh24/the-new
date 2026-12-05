@@ -9,7 +9,7 @@ import {
 import { createClient } from "../../lib/supabase";
 
 type Role = { id: string; label: string; department: "player" | "media" | null; is_head: boolean };
-type Gen = { id: string; name: string; generation_number: number };
+type Gen = { id: string; name: string; generation_number: number; is_archived: boolean };
 type Member = {
   id: string; username: string; display_name: string; status: "pending" | "approved" | "suspended";
   avatar_url: string | null; created_at: string; roleIds: string[]; genIds: string[];
@@ -45,8 +45,9 @@ export default function AccountPage() {
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const [roleToAdd, setRoleToAdd] = useState("");
   const [genToAdd, setGenToAdd] = useState("");
-  const [newGenName, setNewGenName] = useState("");
   const [newGenNumber, setNewGenNumber] = useState("1");
+  const [editingGenId, setEditingGenId] = useState("");
+  const [editGenNumber, setEditGenNumber] = useState("");
   const [successorId, setSuccessorId] = useState("");
   const [handoverMessage, setHandoverMessage] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -90,7 +91,7 @@ export default function AccountPage() {
       supabase.from("profile_roles").select("role_id").eq("profile_id", id),
       supabase.from("profile_gens").select("gen_id").eq("profile_id", id),
       supabase.from("roles").select("id,label,department,is_head").order("label"),
-      supabase.from("gens").select("id,name,generation_number").order("generation_number"),
+      supabase.from("gens").select("id,name,generation_number,is_archived").order("generation_number"),
     ]);
 
     if (profileResult.error) setError(profileResult.error.message);
@@ -98,7 +99,7 @@ export default function AccountPage() {
     if (genLinksResult.error) setError(genLinksResult.error.message);
     const profile = profileResult.data;
     setUsername(profile?.username ?? "");
-    setDisplayName(profile?.display_name ?? "");
+    setDisplayName(profile?.display_name?.trim() || profile?.username || "");
     setAvatarPath(profile?.avatar_url ?? null);
     setAvatarUrl(await resolveAvatar(profile?.avatar_url ?? null));
     setStatus(String(profile?.status ?? ""));
@@ -337,12 +338,68 @@ export default function AccountPage() {
 
   async function createGen(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isLeader || !newGenName.trim() || Number(newGenNumber) < 1) return;
-    setBusy(true); setError("");
-    const genName = newGenName.trim();
-    const { data: createdGen, error: createError } = await supabase.from("gens").insert({ name: genName, generation_number: Number(newGenNumber) }).select("id").single();
-    if (createError) setError(createError.message);
-    else { await recordActivity("gen_created", "gen", createdGen.id, { gen_name: genName, generation_number: Number(newGenNumber) }); setNewGenName(""); setNotice("Đã tạo Gen mới. Hãy phân Gen cho thành viên."); await loadAccount(userId, email); }
+    const generationNumber = Number(newGenNumber);
+    if (!isLeader || !Number.isInteger(generationNumber) || generationNumber < 1 || generationNumber > 999) return;
+    setBusy(true); setError(""); setNotice("");
+    const genName = "Gen " + generationNumber;
+    const { data: createdGen, error: createError } = await supabase.from("gens")
+      .insert({ name: genName, generation_number: generationNumber, is_archived: false }).select("id").single();
+    if (createError) setError(createError.message.includes("gens_generation_number_key") ? "Số Gen này đã tồn tại." : createError.message);
+    else {
+      await recordActivity("gen_created", "gen", createdGen.id, { gen_name: genName, generation_number: generationNumber });
+      setNewGenNumber(""); setNotice("Đã tạo " + genName + ". Bạn có thể phân Gen cho thành viên.");
+      await loadAccount(userId, email);
+    }
+    setBusy(false);
+  }
+
+  function beginEditGen(gen: Gen) {
+    setEditingGenId(gen.id);
+    setEditGenNumber(String(gen.generation_number));
+    setError(""); setNotice("");
+  }
+
+  async function saveGenEdit(gen: Gen) {
+    const generationNumber = Number(editGenNumber);
+    if (!Number.isInteger(generationNumber) || generationNumber < 1 || generationNumber > 999) {
+      setError("Số Gen phải là số nguyên từ 1 đến 999."); return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: updateError } = await supabase.rpc("update_gen", { p_gen_id: gen.id, p_generation_number: generationNumber });
+    if (updateError) setError(updateError.message.includes("gens_generation_number_key") ? "Số Gen này đã được sử dụng." : updateError.message);
+    else if (data !== true) setError("Không tìm thấy Gen cần chỉnh sửa.");
+    else {
+      await recordActivity("gen_renumbered", "gen", gen.id, { old_number: gen.generation_number, generation_number: generationNumber, gen_name: "Gen " + generationNumber });
+      setEditingGenId(""); setNotice("Đã cập nhật thành Gen " + generationNumber + ". Các thành viên và lịch sử chat vẫn được giữ nguyên.");
+      await loadAccount(userId, email);
+    }
+    setBusy(false);
+  }
+
+  async function archiveGen(gen: Gen) {
+    if (!window.confirm("Đưa " + gen.name + " vào lưu trữ? Thành viên và toàn bộ tin nhắn vẫn được giữ lại; bạn có thể khôi phục Gen này bất cứ lúc nào.")) return;
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: archiveError } = await supabase.rpc("archive_gen", { p_gen_id: gen.id });
+    if (archiveError) setError(archiveError.message);
+    else if (data !== true) setError("Gen này đã được lưu trữ hoặc không còn tồn tại.");
+    else {
+      await recordActivity("gen_archived", "gen", gen.id, { gen_name: gen.name, generation_number: gen.generation_number });
+      setNotice(gen.name + " đã được lưu trữ. Bạn có thể khôi phục ở đây.");
+      setEditingGenId(""); await loadAccount(userId, email);
+    }
+    setBusy(false);
+  }
+
+  async function restoreGen(gen: Gen) {
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: restoreError } = await supabase.rpc("restore_gen", { p_gen_id: gen.id });
+    if (restoreError) setError(restoreError.message);
+    else if (data !== true) setError("Không thể khôi phục Gen này.");
+    else {
+      await recordActivity("gen_restored", "gen", gen.id, { gen_name: gen.name, generation_number: gen.generation_number });
+      setNotice(gen.name + " đã được khôi phục.");
+      await loadAccount(userId, email);
+    }
     setBusy(false);
   }
 
@@ -454,7 +511,7 @@ export default function AccountPage() {
                   <div className="account-editor-row"><strong>Thẻ chức vụ</strong><div className="account-role-chips">{member.roleIds.map(id => <span className="account-role-chip" key={id}>{roles.find(role => role.id === id)?.label ?? id}{id !== "leader" && member.id !== userId && <button title="Thu hồi thẻ" onClick={() => void removeRole(member,id)} disabled={busy}><X size={12}/></button>}</span>)}</div></div>
                   <div className="account-inline-tools"><select value={roleToAdd} onChange={event => setRoleToAdd(event.target.value)}><option value="">Chọn thẻ để cấp...</option>{roles.filter(role => role.id !== "unclassified" && !member.roleIds.includes(role.id)).map(role => <option key={role.id} value={role.id}>{role.label}{role.department ? " · " + role.department : ""}</option>)}</select><button className="secondary" onClick={() => void addRole(member)} disabled={busy || !roleToAdd}><Plus size={15}/> Cấp thẻ</button></div>
                   <div className="account-editor-row"><strong>Gen được phân công</strong><div className="account-role-chips">{member.genIds.map(id => { const gen = allGens.find(item => item.id === id); return <span className="account-role-chip" key={id}>{gen?.name ?? "Gen"} · Gen {gen?.generation_number ?? ""}{member.id !== userId && <button title="Thu hồi Gen" onClick={() => void removeGen(member,id)} disabled={busy}><X size={12}/></button>}</span>; })}</div></div>
-                  <div className="account-inline-tools"><select value={genToAdd} onChange={event => setGenToAdd(event.target.value)}><option value="">Chọn Gen để phân công...</option>{allGens.filter(gen => !member.genIds.includes(gen.id)).map(gen => <option key={gen.id} value={gen.id}>{gen.name} · Gen {gen.generation_number}</option>)}</select><button className="secondary" onClick={() => void addGen(member)} disabled={busy || !genToAdd}><Plus size={15}/> Gán Gen</button></div>
+                  <div className="account-inline-tools"><select value={genToAdd} onChange={event => setGenToAdd(event.target.value)}><option value="">Chọn Gen để phân công...</option>{allGens.filter(gen => !gen.is_archived && !member.genIds.includes(gen.id)).map(gen => <option key={gen.id} value={gen.id}>{gen.name} · Gen {gen.generation_number}</option>)}</select><button className="secondary" onClick={() => void addGen(member)} disabled={busy || !genToAdd}><Plus size={15}/> Gán Gen</button></div>
                   <div className="account-actions">
                     {member.status !== "approved" && <button className="primary" onClick={() => void approveMember(member)} disabled={busy || member.roleIds.every(id => id === "unclassified")}><CheckCircle2 size={15}/> Phê duyệt tài khoản</button>}
                     {member.id !== userId && <button className="secondary" onClick={() => void suspendMember(member)} disabled={busy}>{member.status === "suspended" ? "Mở khóa" : "Tạm khóa"}</button>}
@@ -469,11 +526,24 @@ export default function AccountPage() {
           <section className="panel account-panel">
             <div className="account-section-heading"><div><span className="leadership-kicker">GEN MANAGEMENT</span><h2><Layers3 size={21}/> Quản lý Gen</h2><p>Một thành viên có thể được gán vào nhiều Gen.</p></div><span className="club-count">{allGens.length} Gen</span></div>
             <form className="account-inline-tools account-create-gen" onSubmit={createGen}>
-              <input value={newGenName} onChange={event => setNewGenName(event.target.value)} placeholder="Tên Gen, ví dụ Gen 1" required/>
-              <input type="number" min="1" value={newGenNumber} onChange={event => setNewGenNumber(event.target.value)} required/>
-              <button className="primary" type="submit" disabled={busy}><Plus size={16}/> Tạo Gen</button>
+              <label className="account-gen-number-field">Số Gen<input type="number" min="1" max="999" step="1" inputMode="numeric" value={newGenNumber} onChange={event => setNewGenNumber(event.target.value)} placeholder="Ví dụ: 5" required/></label>
+              <button className="primary" type="submit" disabled={busy || !newGenNumber}><Plus size={16}/> Tạo Gen</button>
             </form>
-            <div className="account-gen-list">{allGens.map(gen => <span key={gen.id}>{gen.name}<small>Gen {gen.generation_number}</small></span>)}</div>
+            <div className="account-gen-list">{allGens.map(gen => <article className={"account-gen-card"+(gen.is_archived?" archived":"")} key={gen.id}>
+              {editingGenId===gen.id ? <div className="account-gen-edit">
+                <label>Số Gen<input type="number" min="1" max="999" step="1" value={editGenNumber} onChange={event=>setEditGenNumber(event.target.value)}/></label>
+                <div><button className="primary" type="button" onClick={()=>void saveGenEdit(gen)} disabled={busy}>Lưu</button><button className="secondary" type="button" onClick={()=>setEditingGenId("")} disabled={busy}>Hủy</button></div>
+              </div> : <>
+                <div className="account-gen-card-title"><strong>{gen.name}</strong><span>{gen.is_archived?"Đã lưu trữ":"Đang hoạt động"}</span></div>
+                <small>{members.filter(member=>member.genIds.includes(gen.id)).length} thành viên · {gen.is_archived?"Phòng chat đang ẩn":"Phòng chat khả dụng theo quyền được cấp"}</small>
+                <div className="account-gen-card-actions">
+                  <button className="secondary" type="button" onClick={()=>beginEditGen(gen)} disabled={busy}>Chỉnh sửa số Gen</button>
+                  {gen.is_archived
+                    ? <button className="primary" type="button" onClick={()=>void restoreGen(gen)} disabled={busy}>Khôi phục</button>
+                    : <button className="account-danger" type="button" onClick={()=>void archiveGen(gen)} disabled={busy}>Xóa / Lưu trữ</button>}
+                </div>
+              </>}
+            </article>)}</div>
           </section>
 
           <section className="panel account-panel">
