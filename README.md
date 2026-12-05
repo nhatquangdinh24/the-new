@@ -64,3 +64,15 @@ finally {
 ```
 
 The script calls `GET /v1/projects/{ref}/config/auth`, validates the Site URL, patches only the four mailer subject/content fields for these two templates, and verifies them with another GET. It never logs the PAT or prints the rest of the Auth configuration. Official references: [Email Templates](https://supabase.com/docs/guides/auth/auth-email-templates) and [Personal Access Tokens / permission scopes](https://supabase.com/docs/guides/platform/personal-access-tokens).
+
+
+## Initial Leader activation
+
+The Edge Function `finalize-initial-leader` is deployed with JWT verification enabled and its source is preserved in `supabase/functions/finalize-initial-leader/`.
+
+The invite confirmation page calls it only after:
+1. The invitation token has been redeemed by a deliberate user click.
+2. The invited user has set a password successfully.
+3. The signed-in JWT resolves to the one designated initial Leader account and Supabase reports the email as confirmed.
+
+The function then approves that account's profile, assigns the `leader` role, removes its temporary `unclassified` role, and records an activity event. Requests from any other account are rejected. Existing database RLS policies and the normal member role flow are not broadened.
