@@ -210,33 +210,80 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   useEffect(() => { if (tab === "formulas") void loadFormulas(); }, [tab, loadFormulas]);
 
   const loadMessages = useCallback(async () => {
-    if (!userId || !isApproved || !selectedGenId) { setMessages([]); setMemberNames({}); return; }
+    if (!userId || !isApproved || !selectedGenId) { setMessages([]); setPinnedMessageIds([]); setMemberNames({}); return; }
     const { data, error: queryError } = await supabase.from("chat_messages")
       .select("id,author_id,gen_id,department,body,attachments,recalled_at,created_at")
       .eq("gen_id", selectedGenId).eq("department", department)
-      .order("created_at", { ascending: true }).limit(200);
+      .order("created_at", { ascending: true }).limit(1000);
     if (queryError) { setError(queryError.message); setMessages([]); return; }
-    const rows = await Promise.all((data ?? []).map(async row => ({
+
+    const { data: pinRows, error: pinError } = await supabase.from("chat_message_pins")
+      .select("message_id").eq("gen_id", selectedGenId).eq("department", department);
+    if (pinError) setError(pinError.message);
+    const pinIds = (pinRows ?? []).map(row => row.message_id as string);
+    const loadedIds = new Set((data ?? []).map(row => row.id));
+    const missingPinnedIds = pinIds.filter(id => !loadedIds.has(id));
+    let olderPinnedRows: typeof data = [];
+    if (missingPinnedIds.length) {
+      const { data: extraRows, error: extraError } = await supabase.from("chat_messages")
+        .select("id,author_id,gen_id,department,body,attachments,recalled_at,created_at")
+        .in("id", missingPinnedIds);
+      if (extraError) setError(extraError.message);
+      olderPinnedRows = extraRows ?? [];
+    }
+    const allRows = [...(data ?? []), ...olderPinnedRows];
+    const rows = await Promise.all(allRows.map(async row => ({
       ...row, attachments: row.recalled_at ? [] : await signAttachments(row.attachments),
+      is_pinned: pinIds.includes(row.id),
     }))) as ChatMessage[];
+    rows.sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime());
     setMessages(rows);
+    setPinnedMessageIds(pinIds);
     const authorIds = Array.from(new Set(rows.map(row => row.author_id)));
     if (authorIds.length) {
       const { data: profiles } = await supabase.from("profiles").select("id,display_name,username").in("id", authorIds);
       const names: Record<string, string> = {};
-      for (const profile of profiles ?? []) names[profile.id] = profile.display_name || profile.username;
+      for (const profile of profiles ?? []) names[profile.id] = profile.display_name?.trim() || profile.username;
       setMemberNames(names);
     } else setMemberNames({});
   }, [supabase, userId, isApproved, selectedGenId, department, signAttachments]);
 
+  const loadRoomMedia = useCallback(async () => {
+    if (!userId || !isApproved || !selectedGenId) { setRoomMedia([]); return; }
+    const found: RoomMediaItem[] = [];
+    for (let offset=0; ; offset+=500) {
+      const { data, error: mediaError } = await supabase.from("chat_messages")
+        .select("id,author_id,attachments,created_at")
+        .eq("gen_id", selectedGenId).eq("department", department)
+        .is("recalled_at", null).neq("attachments", "[]")
+        .order("created_at", { ascending: false }).range(offset, offset+499);
+      if (mediaError) { setError(mediaError.message); break; }
+      const batch=data??[];
+      for (const row of batch) {
+        const signed=await signAttachments(row.attachments);
+        if (signed.length) found.push({...row,attachments:signed} as RoomMediaItem);
+      }
+      if (batch.length<500) break;
+    }
+    setRoomMedia(found);
+    const authorIds=Array.from(new Set(found.map(row=>row.author_id)));
+    if(authorIds.length){
+      const {data:profiles}=await supabase.from("profiles").select("id,display_name,username").in("id",authorIds);
+      setMemberNames(current=>({...current,...Object.fromEntries((profiles??[]).map(profile=>[profile.id,profile.display_name?.trim()||profile.username]))}));
+    }
+  },[supabase,userId,isApproved,selectedGenId,department,signAttachments]);
+
   useEffect(() => { if (tab === "chat") void loadMessages(); }, [tab, loadMessages]);
+  useEffect(() => { if (tab === "chat" && chatView === "media") void loadRoomMedia(); }, [tab, chatView, loadRoomMedia]);
+  useEffect(() => { setChatView("messages"); setRoomMedia([]); }, [selectedGenId, department]);
   useEffect(() => {
     if (tab !== "chat" || !selectedGenId || !isApproved) return;
     const channel = supabase.channel("club-chat-" + selectedGenId + "-" + department)
-      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "gen_id=eq." + selectedGenId }, () => { void loadMessages(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_messages", filter: "gen_id=eq." + selectedGenId }, () => { void loadMessages(); if(chatView==="media")void loadRoomMedia(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_message_pins", filter: "gen_id=eq." + selectedGenId }, () => { void loadMessages(); })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [supabase, tab, selectedGenId, department, isApproved, loadMessages]);
+  }, [supabase, tab, selectedGenId, department, isApproved, loadMessages, loadRoomMedia, chatView]);
 
   async function submitAnnouncement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
