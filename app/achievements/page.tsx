@@ -196,15 +196,17 @@ export default function AchievementsPage() {
     if(!roles.some(role=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(role))){
       setSolves([]);setRanking([]);setLoading(false);return;
     }
-    const ownRows:Solve[]=[];
-    for(let offset=0;;offset+=500){
-      const {data,error:queryError}=await supabase.from("solves")
+    let ownRows:Solve[]=[];
+    const {data:historyRows,error:historyError}=await supabase.rpc("get_my_solve_history");
+    if(historyError){
+      setError("Không tải được lịch sử cá nhân: "+historyError.message);
+      const {data:legacyRows,error:legacyError}=await supabase.from("solves")
         .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
-        .eq("profile_id",id).order("solved_at",{ascending:false}).order("id",{ascending:false})
-        .range(offset,offset+499);
-      if(queryError){setError(queryError.message);break;}
-      const batch=(data??[]) as Solve[];ownRows.push(...batch);
-      if(batch.length<500)break;
+        .eq("profile_id",id).order("solved_at",{ascending:false}).order("id",{ascending:false});
+      if(legacyError)setError("Không tải được lịch sử cá nhân: "+legacyError.message);
+      ownRows=(legacyRows??[]) as Solve[];
+    }else{
+      ownRows=(historyRows??[]) as Solve[];
     }
     setSolves(ownRows);
     const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
@@ -294,9 +296,9 @@ export default function AchievementsPage() {
     }).select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at").single();
     if(insertError)setError("Không thể lưu lượt giải: "+insertError.message);
     else{
-      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử.");
+      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử cá nhân.");
       setSelectedSolve(savedSolve as SolveDetail);
-      setTab("history");
+      setTab("overview");
       setHistoryType(puzzleType);
       resetTimer();setScramble(makeScramble(puzzleType));
       await loadData(userId,roleIds);
@@ -436,10 +438,21 @@ export default function AchievementsPage() {
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
                 <div className="achievement-chart-scroll">
                   <div className="achievement-chart full-history-chart" role="img" aria-label="Biểu đồ tất cả lượt giải 3x3 từ đầu">
-                    {chartSolves.map((solve,index)=>{const value=effectiveTime(solve);const finite=Number.isFinite(value);const values=chartSolves.map(effectiveTime).filter(Number.isFinite);const max=Math.max(...values,1);const height=finite?Math.max(5,100-value/max*88):5;return <div className="achievement-chart-column" key={solve.id} title={"Lượt "+(index+1)+" · "+(solve.penalty==="dnf"?"DNF":formatTime(value))+" · "+new Date(solve.solved_at).toLocaleString("vi-VN")}><div className={"achievement-chart-bar"+(solve.penalty==="dnf"?" dnf":"")} style={{height:height+"%"}}/><small>{formatTime(finite?value:null)}</small><span>{index+1}</span></div>;})}
+                    {chartSolves.map((solve,index)=>{const value=effectiveTime(solve);const finite=Number.isFinite(value);const values=chartSolves.map(effectiveTime).filter(Number.isFinite);const min=values.length?Math.min(...values):0;const max=values.length?Math.max(...values):1;const spread=Math.max(1,max-min);const height=finite?42+((value-min)/spread)*48:12;return <div className="achievement-chart-column" key={solve.id} title={"Lượt "+(index+1)+" · "+(solve.penalty==="dnf"?"DNF":formatTime(value))+" · "+new Date(solve.solved_at).toLocaleString("vi-VN")}><div className={"achievement-chart-bar"+(solve.penalty==="dnf"?" dnf":"")} style={{height:height+"%"}}/><small>{formatTime(finite?value:null)}</small><span>{index+1}</span></div>;})}
                   </div>
                 </div>}
             </div>
+            <section className="panel achievement-history-panel achievement-recent-panel">
+              <div className="achievement-panel-title"><div><span className="leadership-label">PERSONAL SOLVE LOG</span><h2>Lượt giải của bạn</h2><p className="muted">Các lượt giải đã lưu, mới nhất ở trên. Chọn một lượt để xem scramble và chi tiết.</p></div><span className="club-count">{solves.length} lượt</span></div>
+              {solves.length===0?<div className="achievement-chart-empty">Chưa có lượt giải nào trong lịch sử cá nhân. Sau khi bấm giờ, nhấn “Lưu lượt giải” để thêm kết quả tại đây.</div>:
+                <div className="achievement-recent-list">{solves.slice(0,8).map((row,index)=><button className="achievement-recent-row" key={row.id} onClick={()=>setSelectedSolve(row)}>
+                  <span className="achievement-recent-index">{solves.length-index}</span>
+                  <span className="achievement-recent-main"><strong>{puzzleLabel(row.puzzle_type)}</strong><small>{new Date(row.solved_at).toLocaleString("vi-VN")}</small></span>
+                  <strong className="achievement-recent-time">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</strong>
+                  <span className="achievement-recent-detail">Chi tiết →</span>
+                </button>)}</div>}
+              {solves.length>8&&<button className="secondary achievement-history-more" onClick={()=>{setHistoryType("3x3");setTab("history");}}>Mở toàn bộ lịch sử　→</button>}
+            </section>
             <div className="panel achievement-best-panel"><div><h2>Kỷ lục trung bình 3×3</h2><p className="muted">Best Ao5/Ao12 trên tất cả nhóm lượt giải 3×3 đã lưu</p></div><div className="achievement-best-values"><span><small>Best Ao5</small><strong>{formatTime(bestAo5)}</strong></span><span><small>Best Ao12</small><strong>{formatTime(bestAo12)}</strong></span></div></div>
           </div>:
           tab==="history"?<section className="panel achievement-history-panel">
