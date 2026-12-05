@@ -66,10 +66,6 @@ export default function SiteHeader() {
         <Image src="/club-logo.webp" alt="The Scrambled" width={54} height={54}/>
         <span><b>The Scrambled</b><small>CLB Rubik NTH</small></span>
       </Link>
-      <div className="school-pill">
-        <Image src="/school-logo.webp" alt="Logo trường" width={48} height={48}/>
-        <span>Trường THPT Nguyễn Thượng Hiền</span>
-      </div>
       <button className="mobile-menu" onClick={() => setMenuOpen(value => !value)} aria-label="Mở menu">
         {menuOpen ? <X/> : <Menu/>}
       </button>
