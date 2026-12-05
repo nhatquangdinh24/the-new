@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History,
+  Activity, ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History, Trash2,
   LoaderCircle, Pause, Play, RefreshCw, Settings2, Timer, Trophy,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
@@ -22,6 +22,7 @@ type Ranking = {
   last_solved_at: string;
 };
 type HistoryRow = Solve & { memberName: string; username: string };
+type SolveDetail = Solve & { memberName?: string; username?: string };
 
 const puzzleTypes: { id: PuzzleType; label: string }[] = [
   { id: "3x3", label: "3×3 Rubik" },
@@ -158,6 +159,7 @@ export default function AchievementsPage() {
   const [solves,setSolves]=useState<Solve[]>([]);
   const [ranking,setRanking]=useState<Ranking[]>([]);
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
+  const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
   const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
   const [puzzleType,setPuzzleType]=useState<PuzzleType>("3x3");
@@ -286,13 +288,15 @@ export default function AchievementsPage() {
   async function saveSolve(){
     if(!userId||timerMode!=="stopped"||elapsedMs<=0)return;
     setBusy(true);setError("");setNotice("");
-    const {error:insertError}=await supabase.from("solves").insert({
+    const {data:savedSolve,error:insertError}=await supabase.from("solves").insert({
       profile_id:userId,time_ms:Math.round(elapsedMs),penalty,note:note.trim(),
       scramble,puzzle_type:puzzleType,solved_at:new Date().toISOString(),
-    });
-    if(insertError)setError(insertError.message);
+    }).select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at").single();
+    if(insertError)setError("Không thể lưu lượt giải: "+insertError.message);
     else{
-      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + " vào lịch sử riêng của loại Rubik này.");
+      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử.");
+      setTab("history");
+      setHistoryType(puzzleType);
       resetTimer();setScramble(makeScramble(puzzleType));
       await loadData(userId,roleIds);
     }
@@ -320,6 +324,24 @@ export default function AchievementsPage() {
 
   async function changePuzzleType(next: PuzzleType){
     setPuzzleType(next);setScramble(makeScramble(next));resetTimer();
+  }
+
+  async function deleteSolve(solve: SolveDetail){
+    const canDelete=solve.profile_id===userId||canSeeAll;
+    if(!canDelete)return;
+    const label=puzzleLabel(solve.puzzle_type);
+    if(!window.confirm("Xóa thành tích "+label+" này? Kết quả sẽ bị xóa khỏi lịch sử và được tính lại trên biểu đồ/bảng xếp hạng. Thao tác này không thể hoàn tác."))return;
+    setBusy(true);setError("");setNotice("");
+    const {data:deleted,error:deleteError}=await supabase.from("solves").delete().eq("id",solve.id).select("id").maybeSingle();
+    if(deleteError)setError("Không thể xóa thành tích: "+deleteError.message);
+    else if(!deleted)setError("Không tìm thấy thành tích hoặc bạn không có quyền xóa.");
+    else{
+      setSelectedSolve(null);
+      setNotice("Đã xóa thành tích. Biểu đồ và bảng xếp hạng 3×3 đã được cập nhật theo dữ liệu còn lại.");
+      await loadData(userId,roleIds);
+      if(tab==="all")await loadFullHistory();
+    }
+    setBusy(false);
   }
 
   return (
@@ -424,13 +446,13 @@ export default function AchievementsPage() {
             <div className="history-puzzle-tabs">{puzzleTypes.map(item=><button className={historyType===item.id?"active":""} key={item.id} onClick={()=>setHistoryType(item.id)}>{item.label}</button>)}</div>
             <div className="achievement-panel-title"><strong>{puzzleLabel(historyType)}</strong><span className="club-count">{historySolves.length} lượt</span></div>
             {historySolves.length===0?<div className="achievement-chart-empty">Chưa có lượt {puzzleLabel(historyType)} nào được lưu.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>#</th><th>Thời gian</th><th>Kết quả</th><th>Phạt</th><th>Scramble</th><th>Ghi chú</th></tr></thead><tbody>{historySolves.map((row,index)=><tr key={row.id}><td>{historySolves.length-index}</td><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td className="scramble-cell" title={row.scramble}>{row.scramble||"—"}</td><td>{row.note||"—"}</td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>#</th><th>Thời gian</th><th>Kết quả</th><th>Phạt</th><th>Ghi chú</th><th>Chi tiết</th></tr></thead><tbody>{historySolves.map((row,index)=><tr key={row.id}><td>{historySolves.length-index}</td><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td>{row.note||"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
           </section>:
           tab==="all"?<section className="panel achievement-history-panel">
             <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Khu vực dành cho Leader và Head Speedcuber, gồm tất cả loại Rubik.</p></div><span className="club-count">{allHistory.length} lượt</span></div>
             {busy&&<p className="muted">Đang tải lịch sử...</p>}
             {allHistory.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu lịch sử.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Ghi chú</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td>{row.note||"—"}</td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
           </section>:
           <section className="panel achievement-ranking-panel">
             <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo Ao5 hiện tại; PB đơn và Ao12 hiển thị để đối chiếu.</p></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
@@ -439,6 +461,21 @@ export default function AchievementsPage() {
           </section>}
         </>}
       </div>
+      {selectedSolve&&<div className="solve-detail-backdrop" role="presentation" onClick={()=>setSelectedSolve(null)}>
+        <section className="panel solve-detail-modal" role="dialog" aria-modal="true" aria-labelledby="solve-detail-title" onClick={event=>event.stopPropagation()}>
+          <div className="solve-detail-heading"><div><span className="leadership-label">SOLVE RECORD</span><h2 id="solve-detail-title">Chi tiết thành tích</h2><p>{selectedSolve.memberName??"Thành tích cá nhân"}{selectedSolve.username?" · @"+selectedSolve.username:""}</p></div><button className="secondary solve-detail-close" onClick={()=>setSelectedSolve(null)}>Đóng</button></div>
+          <div className="solve-detail-stats">
+            <div><small>LOẠI RUBIK</small><strong>{puzzleLabel(selectedSolve.puzzle_type)}</strong></div>
+            <div><small>KẾT QUẢ</small><strong>{selectedSolve.penalty==="dnf"?"DNF":formatTime(effectiveTime(selectedSolve))}</strong></div>
+            <div><small>THỜI GIAN THÔ</small><strong>{formatTime(selectedSolve.time_ms)}</strong></div>
+            <div><small>PHẠT</small><strong>{selectedSolve.penalty==="plus2"?"+2 giây":selectedSolve.penalty==="dnf"?"DNF":"Không"}</strong></div>
+          </div>
+          <p className="solve-detail-date">Thời điểm: {new Date(selectedSolve.solved_at).toLocaleString("vi-VN")}</p>
+          <div className="solve-detail-scramble"><div><strong>Scramble đã dùng</strong><button className="solve-copy-button" onClick={()=>void navigator.clipboard?.writeText(selectedSolve.scramble)}>Sao chép</button></div><code>{selectedSolve.scramble||"Không có scramble được lưu"}</code></div>
+          {selectedSolve.note&&<div className="solve-detail-note"><strong>Ghi chú</strong><p>{selectedSolve.note}</p></div>}
+          {(selectedSolve.profile_id===userId||canSeeAll)&&<div className="solve-detail-actions"><p>Xóa thành tích này sẽ cập nhật lại biểu đồ và bảng xếp hạng liên quan.</p><button className="solve-delete-button" onClick={()=>void deleteSolve(selectedSolve)} disabled={busy}><Trash2 size={16}/> Xóa thành tích</button></div>}
+        </section>
+      </div>}
     </main>
   );
 }
