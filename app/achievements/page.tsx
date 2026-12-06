@@ -194,6 +194,7 @@ export default function AchievementsPage() {
   const [inspectionAutoPenalty,setInspectionAutoPenalty]=useState(true);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const [note,setNote]=useState("");
   const saveLockRef=useRef(false);
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
@@ -292,10 +293,13 @@ export default function AchievementsPage() {
 
   function resetTimer(){
     setTimerMode("ready");setStartedAt(null);setInspectionStartedAt(null);
-    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");
+    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");setNote("");
   }
   function startInspection(){
+    const pendingPenalty=penalty;
+    const pendingNote=note;
     resetTimer();
+    setPenalty(pendingPenalty);setNote(pendingNote);
     setTimerMode("inspection");setInspectionStartedAt(Date.now());
   }
   function startSolving(){
@@ -305,9 +309,6 @@ export default function AchievementsPage() {
       nextPenalty=duration>=17000?"dnf":duration>=15000?"plus2":"none";
       setPenalty(nextPenalty);
       setInspectionElapsedMs(duration);
-    }else if(timerMode==="ready"||timerMode==="stopped"){
-      nextPenalty="none";
-      setPenalty("none");
     }
     setTimerMode("running");setStartedAt(Date.now());
   }
@@ -332,7 +333,7 @@ export default function AchievementsPage() {
     saveLockRef.current=true;setBusy(true);setError("");setNotice("");
     try{
       const {data:savedResult,error:insertError}=await supabase.rpc("save_solve",{
-        p_time_ms:Math.round(timeMs),p_penalty:solvePenalty,p_note:"",
+        p_time_ms:Math.round(timeMs),p_penalty:solvePenalty,p_note:note.trim(),
         p_scramble:scramble,p_puzzle_type:puzzleType,
       });
       const savedSolve=(Array.isArray(savedResult)?savedResult[0]:savedResult) as Solve|null;
@@ -403,7 +404,8 @@ export default function AchievementsPage() {
       const target=event.target;
       if(target instanceof HTMLElement){
         if(target.closest("input,textarea,select,[contenteditable='true']"))return;
-        if(target.closest("button"))return;
+        if(target.closest(".achievement-tabs,.history-puzzle-tabs,.solve-detail-modal,.timer-settings,.timer-panel-head"))return;
+        if(target.closest("button")&&!target.closest(".timer-controls,.penalty-selector"))return;
       }
       if(timerMode==="ready"){
         event.preventDefault();
@@ -447,6 +449,14 @@ export default function AchievementsPage() {
               <span className="puzzle-type-note">{puzzleType==="3x3"?"Được tính vào biểu đồ và bảng xếp hạng 3×3":"Được lưu riêng, không tính vào bảng xếp hạng 3×3"}</span>
             </div>
             <div className="scramble-box"><small>{puzzleLabel(puzzleType).toUpperCase()} · SCRAMBLE</small><p>{scramble}</p></div>
+            {timerMode==="ready"&&<div className="timer-next-solve-panel">
+              <div><small>ÁP DỤNG CHO LƯỢT KẾ TIẾP</small><div className="penalty-selector" aria-label="Áp dụng phạt cho lượt kế tiếp">
+                <button type="button" className={penalty==="none"?"selected":""} onClick={()=>setPenalty("none")}>OK</button>
+                <button type="button" className={penalty==="plus2"?"selected":""} onClick={()=>setPenalty("plus2")}>+2 giây</button>
+                <button type="button" className={penalty==="dnf"?"selected":""} onClick={()=>setPenalty("dnf")}>DNF</button>
+              </div></div>
+              <input value={note} onChange={event=>setNote(event.target.value)} maxLength={240} placeholder="Ghi chú cho lượt giải tiếp theo (không bắt buộc)"/>
+            </div>}
             {timerMode==="inspection"?
               <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
                 <small>INSPECTION · 15 GIÂY</small>

@@ -167,12 +167,13 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{
               const localX=renderAxis==="x"?0:piece.x;
               const localY=renderAxis==="y"?0:-piece.y;
               const localZ=renderAxis==="z"?0:piece.z;
-              const logo=piece.x===0&&piece.y===1&&piece.z===0;
+              const logoFace=piece.id==="0,1,0"?(Object.keys(piece.stickers)[0] as CubeFace|undefined):undefined;
               return <div className="cubelet" key={piece.id} style={{transform:"translate3d("+localX*58+"px,"+localY*58+"px,"+localZ*58+"px)"}}>
                 {facePlanes.map(plane=>{
                   const color=piece.stickers[plane.key];
-                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(logo&&plane.key==="U"?" cubelet-face-logo":"")} style={{"--sticker-color":color??"#111720"} as React.CSSProperties}>
-                    {logo&&plane.key==="U"&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
+                  const hasLogo=logoFace===plane.key;
+                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(hasLogo?" cubelet-face-logo":"")} style={{"--sticker-color":color??"#111720"} as React.CSSProperties}>
+                    {hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
                   </div>;
                 })}
               </div>;
