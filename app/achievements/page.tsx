@@ -442,32 +442,28 @@ export default function AchievementsPage() {
     const handleTimerShortcut=(event:KeyboardEvent)=>{
       if(event.key!=="Enter"||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
       const target=event.target instanceof HTMLElement?event.target:null;
-      if(target?.closest("input,textarea,select,[contenteditable='true'],[role='textbox']"))return;
 
-      // Enter must never trigger a focused navigation/action control or the browser's
-      // default form/scroll behavior. Only controls inside the timer action row map
-      // to the timer; other interactive areas keep their own keyboard behavior.
+      // Keep Enter available for normal text entry, but suppress the browser's
+      // implicit button activation / page scrolling everywhere else on this page.
+      if(target?.closest("input,textarea,select,[contenteditable='true'],[role='textbox']"))return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
       const inTimerControls=!!target?.closest(".timer-controls");
+      const inTimerPanel=!!target?.closest(".timer-panel");
       const inOtherInteractiveArea=!!target?.closest(
         ".achievement-tabs,.timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,"+
         ".solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,"+
         ".achievement-recent-list,.achievement-table"
       );
+      if(inOtherInteractiveArea)return;
+
+      // Enter works while the timer panel is focused, its controls are focused,
+      // or the page body has focus (the normal state after opening this page).
       const focusedControl=!!target?.closest("button,a,[role='button']");
-      if(inOtherInteractiveArea){
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
-      if(focusedControl&&!inTimerControls){
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        return;
-      }
+      if(focusedControl&&!inTimerControls&&!inTimerPanel)return;
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
 
-      event.preventDefault();
-      event.stopImmediatePropagation();
       if(timerMode==="ready"){
         if(inspectionEnabled)startInspection();
         else startSolving();
