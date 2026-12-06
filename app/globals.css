@@ -1029,3 +1029,33 @@
  .timer-last-solve-actions .penalty-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
  .timer-last-solve-actions .penalty-selector button{width:100%}
 }
+
+
+/* Member-first navigation for the full solve archive. */
+.all-history-member-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px;margin-top:16px}
+.all-history-member-card{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-areas:"avatar name" "avatar count" "avatar ao5" "avatar open";align-content:center;align-items:center;gap:4px 12px;width:100%;min-width:0;padding:15px;border:1px solid #354762;border-radius:14px;background:linear-gradient(145deg,#1a273b,#141d2c);color:#e5edf9;text-align:left;cursor:pointer;transition:border-color .18s ease,transform .18s ease,background .18s ease}
+.all-history-member-card:hover{border-color:#829fda;background:linear-gradient(145deg,#233653,#19263a);transform:translateY(-2px)}
+.all-history-member-avatar{grid-area:avatar;display:grid;place-items:center;align-self:start;width:44px;height:44px;border:1px solid #607ba8;border-radius:50%;background:#263b5d;color:#e5edff;font-size:17px;font-weight:850}
+.all-history-member-name{grid-area:name;display:grid;gap:3px;min-width:0}
+.all-history-member-name strong{overflow:hidden;color:#edf3ff;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.all-history-member-name small{color:#91a4c1;font-size:10px}
+.all-history-member-count{grid-area:count;color:#a9b8ce;font-size:10px}
+.all-history-member-ao5{grid-area:ao5;color:#d8e3f6;font-size:11px;font-weight:750}
+.all-history-member-open{grid-area:open;display:flex;align-items:center;justify-content:space-between;margin-top:6px;padding-top:8px;border-top:1px solid #34445d;color:#a9c3fa;font-size:10px;font-weight:800}
+.all-history-member-open span{font-size:16px}
+.all-history-member-detail{display:grid;gap:14px;margin-top:12px}
+.all-history-member-heading{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px}
+.all-history-member-heading>button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.all-history-member-heading>div{min-width:0}
+.all-history-member-heading h3{margin:3px 0 2px;color:#f0f4fc;font-size:19px}
+.all-history-member-heading small{color:#91a4c1;font-size:11px}
+.all-history-stat-grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));margin:0 0 5px}
+.all-history-member-detail .achievement-panel-title{margin-top:4px}
+@media(max-width:760px){
+ .all-history-member-grid{grid-template-columns:1fr}
+ .all-history-member-card{padding:12px}
+ .all-history-member-heading{grid-template-columns:1fr auto;gap:10px}
+ .all-history-member-heading>button{grid-column:1/-1;justify-self:start}
+ .all-history-member-heading h3{font-size:17px}
+ .all-history-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
