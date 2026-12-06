@@ -48,14 +48,6 @@ export default function AccountPage() {
   const [newGenNumber, setNewGenNumber] = useState("1");
   const [editingGenId, setEditingGenId] = useState("");
   const [editGenNumber, setEditGenNumber] = useState("");
-  const [newRoleId, setNewRoleId] = useState("");
-  const [newRoleLabel, setNewRoleLabel] = useState("");
-  const [newRoleDepartment, setNewRoleDepartment] = useState<"player" | "media" | "none">("player");
-  const [newRoleIsHead, setNewRoleIsHead] = useState(false);
-  const [editingRoleId, setEditingRoleId] = useState("");
-  const [editRoleLabel, setEditRoleLabel] = useState("");
-  const [editRoleDepartment, setEditRoleDepartment] = useState<"player" | "media" | "none">("player");
-  const [editRoleIsHead, setEditRoleIsHead] = useState(false);
   const [successorId, setSuccessorId] = useState("");
   const [handoverMessage, setHandoverMessage] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -319,95 +311,6 @@ export default function AccountPage() {
     setBusy(false);
   }
 
-  async function createRoleTag(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!isLeader) return;
-    const id = newRoleId.trim().toLowerCase().replace(/\s+/g, "-");
-    const label = newRoleLabel.trim();
-    if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) {
-      setError("Mã thẻ chỉ gồm chữ thường, số và dấu gạch ngang; dài 2–40 ký tự.");
-      return;
-    }
-    if (!label) { setError("Hãy nhập tên thẻ."); return; }
-    setBusy(true); setError(""); setNotice("");
-    const { error: insertError } = await supabase.from("roles").insert({
-      id, label, department: newRoleDepartment === "none" ? null : newRoleDepartment, is_head: newRoleIsHead,
-    });
-    if (insertError) setError(insertError.message.includes("duplicate") ? "Mã thẻ này đã tồn tại." : insertError.message);
-    else {
-      await recordActivity("role_tag_created", "role", id, { role_label: label });
-      setNewRoleId(""); setNewRoleLabel(""); setNewRoleDepartment("player"); setNewRoleIsHead(false);
-      setNotice("Đã tạo thẻ chức vụ / phân cấp mới.");
-      await loadAccount(userId, email);
-    }
-    setBusy(false);
-  }
-
-  function beginEditRole(role: Role) {
-    setEditingRoleId(role.id);
-    setEditRoleLabel(role.label);
-    setEditRoleDepartment(role.department ?? "none");
-    setEditRoleIsHead(role.is_head);
-    setError(""); setNotice("");
-  }
-
-  async function saveRoleTag(role: Role) {
-    const label = editRoleLabel.trim();
-    if (!label) { setError("Tên thẻ không được để trống."); return; }
-    setBusy(true); setError(""); setNotice("");
-    const { error: updateError } = await supabase.from("roles").update({
-      label, department: editRoleDepartment === "none" ? null : editRoleDepartment, is_head: editRoleIsHead,
-    }).eq("id", role.id);
-    if (updateError) setError(updateError.message);
-    else {
-      await recordActivity("role_tag_updated", "role", role.id, { old_label: role.label, role_label: label });
-      setEditingRoleId("");
-      setNotice("Đã cập nhật thẻ " + label + ".");
-      await loadAccount(userId, email);
-    }
-    setBusy(false);
-  }
-
-  async function deleteRoleTag(role: Role) {
-    if (role.id === "leader" || role.id === "unclassified") return;
-    const { data: assignments, error: countError } = await supabase.from("profile_roles")
-      .select("profile_id").eq("role_id", role.id);
-    if (countError) { setError(countError.message); return; }
-    const affectedIds = Array.from(new Set((assignments ?? []).map(row => row.profile_id as string)));
-    const count = affectedIds.length;
-    if (!window.confirm("Xóa thẻ “" + role.label + "”? Thẻ sẽ bị gỡ khỏi " + count + " thành viên đang được cấp. Người không còn thẻ chức vụ nào sẽ tự chuyển về Chưa phân loại và chờ duyệt. Thao tác này không thể hoàn tác.")) return;
-    setBusy(true); setError(""); setNotice("");
-    const { error: linksError } = await supabase.from("profile_roles").delete().eq("role_id", role.id);
-    if (linksError) { setError(linksError.message); setBusy(false); return; }
-
-    for (const profileId of affectedIds) {
-      const { data: remaining, error: remainingError } = await supabase.from("profile_roles")
-        .select("role_id").eq("profile_id", profileId);
-      if (remainingError) { setError(remainingError.message); continue; }
-      if (!remaining?.length) {
-        const { error: fallbackError } = await supabase.from("profile_roles").upsert(
-          { profile_id: profileId, role_id: "unclassified", assigned_by: userId },
-          { onConflict: "profile_id,role_id" }
-        );
-        if (fallbackError) { setError(fallbackError.message); continue; }
-        const { error: statusError } = await supabase.from("profiles").update({
-          status: "pending", updated_at: new Date().toISOString(),
-        }).eq("id", profileId);
-        if (statusError) setError(statusError.message);
-      }
-    }
-
-    const { error: deleteError } = await supabase.from("roles").delete().eq("id", role.id);
-    if (deleteError) setError(deleteError.message);
-    else {
-      await recordActivity("role_tag_deleted", "role", role.id, { role_label: role.label, assignments_removed: count });
-      setEditingRoleId("");
-      setNotice("Đã xóa thẻ “" + role.label + "” khỏi danh mục.");
-      await loadAccount(userId, email);
-    }
-    setBusy(false);
-  }
-
   async function addGen(member: Member) {
     if (!genToAdd) return;
     setBusy(true); setError("");
@@ -498,6 +401,58 @@ export default function AccountPage() {
       await loadAccount(userId, email);
     }
     setBusy(false);
+  }
+
+  async function deleteGen(gen: Gen) {
+    if (!isLeader) return;
+    if (!window.confirm(
+      "Xóa vĩnh viễn " + gen.name + "? Toàn bộ tin nhắn và tin ghim trong phòng Gen này, cùng phân công thành viên, sẽ bị xóa. Thao tác này không thể khôi phục."
+    )) return;
+
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const storedPaths: string[] = [];
+      for (let offset = 0; ; offset += 500) {
+        const { data: messageRows, error: messagesError } = await supabase
+          .from("chat_messages")
+          .select("attachments")
+          .eq("gen_id", gen.id)
+          .range(offset, offset + 499);
+        if (messagesError) throw messagesError;
+        for (const row of messageRows ?? []) {
+          if (Array.isArray(row.attachments)) {
+            for (const attachment of row.attachments as { path?: string }[]) {
+              if (attachment.path && !attachment.path.startsWith("http")) storedPaths.push(attachment.path);
+            }
+          }
+        }
+        if ((messageRows ?? []).length < 500) break;
+      }
+
+      const { data: deleted, error: deleteError } = await supabase.rpc("delete_gen", { p_gen_id: gen.id });
+      if (deleteError) throw deleteError;
+      if (deleted !== true) throw new Error("Không tìm thấy Gen cần xóa.");
+
+      const uniquePaths = Array.from(new Set(storedPaths));
+      let cleanupWarning = "";
+      if (uniquePaths.length) {
+        const { error: storageError } = await supabase.storage.from("club-media").remove(uniquePaths);
+        if (storageError) cleanupWarning = " Một số tệp chat cũ chưa dọn được khỏi kho lưu trữ.";
+      }
+
+      await recordActivity("gen_deleted", "gen", gen.id, {
+        gen_name: gen.name,
+        generation_number: gen.generation_number,
+        chat_files_removed: uniquePaths.length,
+      });
+      setEditingGenId(current => current === gen.id ? "" : current);
+      setNotice("Đã xóa hẳn " + gen.name + ". Tin nhắn, tin ghim và phân công thuộc Gen này đã được xóa." + cleanupWarning);
+      await loadAccount(userId, email);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Không thể xóa Gen.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function createHandover(event: FormEvent<HTMLFormElement>) {
@@ -621,31 +576,6 @@ export default function AccountPage() {
           </section>
 
           <section className="panel account-panel">
-            <div className="account-section-heading"><div><span className="leadership-kicker">ROLE TAG CATALOGUE</span><h2><ShieldCheck size={21}/> Quản lý thẻ chức vụ / phân cấp</h2><p>Tạo, chỉnh sửa hoặc xóa thẻ. Khi xóa, các thành viên đang được cấp thẻ đó sẽ bị thu hồi thẻ tương ứng.</p></div><span className="club-count">{roles.length} thẻ</span></div>
-            <form className="account-role-create" onSubmit={createRoleTag}>
-              <label>Mã thẻ<input value={newRoleId} onChange={event=>setNewRoleId(event.target.value)} placeholder="Ví dụ: photographer" maxLength={40} required/></label>
-              <label>Tên hiển thị<input value={newRoleLabel} onChange={event=>setNewRoleLabel(event.target.value)} placeholder="Ví dụ: Nhiếp ảnh" maxLength={80} required/></label>
-              <label>Ban / phân cấp<select value={newRoleDepartment} onChange={event=>setNewRoleDepartment(event.target.value as "player"|"media"|"none")}><option value="player">Player · Chuyên môn</option><option value="media">Media · Truyền thông</option><option value="none">Không thuộc ban</option></select></label>
-              <label className="account-role-head-toggle"><input type="checkbox" checked={newRoleIsHead} onChange={event=>setNewRoleIsHead(event.target.checked)}/> Thẻ Trưởng ban / Head</label>
-              <button className="primary" type="submit" disabled={busy || !newRoleId.trim() || !newRoleLabel.trim()}><Plus size={15}/> Tạo thẻ</button>
-            </form>
-            <div className="account-role-catalog">
-              {roles.map(role=><article className="account-role-catalog-card" key={role.id}>
-                {editingRoleId===role.id ? <div className="account-role-edit">
-                  <strong>{role.id}</strong>
-                  <label>Tên hiển thị<input value={editRoleLabel} onChange={event=>setEditRoleLabel(event.target.value)} maxLength={80}/></label>
-                  <label>Ban / phân cấp<select value={editRoleDepartment} onChange={event=>setEditRoleDepartment(event.target.value as "player"|"media"|"none")}><option value="player">Player · Chuyên môn</option><option value="media">Media · Truyền thông</option><option value="none">Không thuộc ban</option></select></label>
-                  <label className="account-role-head-toggle"><input type="checkbox" checked={editRoleIsHead} onChange={event=>setEditRoleIsHead(event.target.checked)}/> Thẻ Trưởng ban / Head</label>
-                  <div><button className="primary" type="button" onClick={()=>void saveRoleTag(role)} disabled={busy}>Lưu thay đổi</button><button className="secondary" type="button" onClick={()=>setEditingRoleId("")} disabled={busy}>Hủy</button></div>
-                </div> : <>
-                  <div><strong>{role.label}</strong><small>{role.id} · {role.department==="player"?"Player":role.department==="media"?"Media":"Không thuộc ban"}{role.is_head?" · Head":""}</small></div>
-                  <div className="account-role-catalog-actions"><button className="secondary" type="button" onClick={()=>beginEditRole(role)} disabled={busy}>Chỉnh sửa</button>{role.id!=="leader"&&role.id!=="unclassified"&&<button className="account-danger" type="button" onClick={()=>void deleteRoleTag(role)} disabled={busy}>Xóa thẻ</button>}</div>
-                </>}
-              </article>)}
-            </div>
-          </section>
-
-          <section className="panel account-panel">
             <div className="account-section-heading"><div><span className="leadership-kicker">GEN MANAGEMENT</span><h2><Layers3 size={21}/> Quản lý Gen</h2><p>Một thành viên có thể được gán vào nhiều Gen.</p></div><span className="club-count">{allGens.length} Gen</span></div>
             <form className="account-inline-tools account-create-gen" onSubmit={createGen}>
               <label className="account-gen-number-field">Số Gen<input type="number" min="1" max="999" step="1" inputMode="numeric" value={newGenNumber} onChange={event => setNewGenNumber(event.target.value)} placeholder="Ví dụ: 5" required/></label>
@@ -663,6 +593,7 @@ export default function AccountPage() {
                   {gen.is_archived
                     ? <button className="primary" type="button" onClick={()=>void restoreGen(gen)} disabled={busy}>Khôi phục</button>
                     : <button className="account-danger" type="button" onClick={()=>void archiveGen(gen)} disabled={busy}>Ngưng hoạt động</button>}
+                  <button className="account-danger" type="button" onClick={()=>void deleteGen(gen)} disabled={busy}><Trash2 size={14}/> Xóa hẳn Gen</button>
                 </div>
               </>}
             </article>)}</div>
