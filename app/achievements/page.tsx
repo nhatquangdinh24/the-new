@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History, Trash2,
   LoaderCircle, Pause, Play, RefreshCw, Settings2, Timer, Trophy,
@@ -473,7 +474,7 @@ export default function AchievementsPage() {
       startSolving();
     }
   }
-  function handleTimerPointerDown(event:React.PointerEvent<HTMLDivElement>){
+  function handleTimerPointerDown(event:ReactPointerEvent<HTMLDivElement>){
     if(event.pointerType!=="touch"&&event.pointerType!=="pen")return;
     if(!allowed||!userId||loading||busy||penaltyBusy)return;
     event.preventDefault();
@@ -481,7 +482,7 @@ export default function AchievementsPage() {
     if(timerMode==="running"){stopSolving();return;}
     if(timerMode==="ready"||timerMode==="inspection")beginTimerHold();
   }
-  function handleTimerPointerUp(event:React.PointerEvent<HTMLDivElement>){
+  function handleTimerPointerUp(event:ReactPointerEvent<HTMLDivElement>){
     if(!pointerHoldRef.current)return;
     event.preventDefault();
     pointerHoldRef.current=false;
