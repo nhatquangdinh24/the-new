@@ -10,7 +10,7 @@ import { createClient } from "../lib/supabase";
 const items = [
   { label: "Trang chủ", href: "/" },
   { label: "Hướng dẫn giải", href: "/guide" },
-  { label: "Công thức", href: "/formulas" },
+
   { label: "Thông báo", href: "/announcements" },
   { label: "Nhóm chat", href: "/chat" },
   { label: "Thành tích & BXH", href: "/achievements" },
