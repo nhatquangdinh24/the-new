@@ -22,30 +22,39 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  const [account, setAccount] = useState<{ loading: boolean; id: string; username: string }>({
-    loading: true, id: "", username: "",
+  const [account, setAccount] = useState<{ loading: boolean; id: string; username: string; avatarUrl: string }>({
+    loading: true, id: "", username: "", avatarUrl: "",
   });
 
   useEffect(() => {
     if (pathname === "/login") {
-      setAccount({ loading: false, id: "", username: "" });
+      setAccount({ loading: false, id: "", username: "", avatarUrl: "" });
       return;
     }
     const supabase = createClient();
     let active = true;
     const load = async (user: { id: string } | null) => {
       if (!user) {
-        if (active) setAccount({ loading: false, id: "", username: "" });
+        if (active) setAccount({ loading: false, id: "", username: "", avatarUrl: "" });
         return;
       }
-      const { data } = await supabase.from("profiles").select("username").eq("id", user.id).maybeSingle();
-      if (active) setAccount({ loading: false, id: user.id, username: data?.username ?? "account" });
+      const { data } = await supabase.from("profiles").select("username,avatar_url").eq("id", user.id).maybeSingle();
+      let avatarUrl = "";
+      const avatarPath = data?.avatar_url ?? null;
+      if (avatarPath?.startsWith("http")) avatarUrl = avatarPath;
+      else if (avatarPath) {
+        const { data: signed } = await supabase.storage.from("club-media").createSignedUrl(avatarPath, 43200);
+        avatarUrl = signed?.signedUrl ?? "";
+      }
+      if (active) setAccount({ loading: false, id: user.id, username: data?.username ?? "account", avatarUrl });
     };
     void supabase.auth.getSession().then(({ data }) => load(data.session?.user ?? null));
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       Promise.resolve().then(() => load(session?.user ?? null));
     });
-    return () => { active = false; listener.subscription.unsubscribe(); };
+    const refreshProfile = () => { void supabase.auth.getUser().then(({ data }) => load(data.user ?? null)); };
+    window.addEventListener("profile-updated", refreshProfile);
+    return () => { active = false; listener.subscription.unsubscribe(); window.removeEventListener("profile-updated", refreshProfile); };
   }, [pathname]);
 
   if (pathname === "/login") return null;
@@ -78,7 +87,7 @@ export default function SiteHeader() {
       {account.loading ? <button className="primary login-btn" disabled>...</button> :
         account.id ? <div className="home-account">
           <Link href="/account" className="home-account-link">
-            <span className="home-account-icon"><UserRound size={16}/></span>
+            <span className="home-account-icon">{account.avatarUrl ? <img src={account.avatarUrl} alt="" /> : <UserRound size={16}/>}</span>
             <span className="home-account-text"><b>@{account.username}</b><small>Tài khoản</small></span>
           </Link>
           <button className="home-logout" onClick={signOut} title="Đăng xuất"><LogOut size={16}/></button>
