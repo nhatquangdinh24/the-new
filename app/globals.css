@@ -1225,3 +1225,63 @@
  .timer-digits{font-size:64px}
 }
 
+
+
+/* csTimer-style hold-to-start interaction for the practice timer. */
+.timer-touch-surface{
+  position:relative;
+  display:grid;
+  place-items:center;
+  min-width:0;
+  border-radius:18px;
+  outline:none;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+}
+.timer-touch-surface .timer-digits{transition:color .12s ease}
+.timer-touch-surface.hold-holding .timer-digits,
+.timer-touch-surface.hold-holding .inspection-countdown strong{color:#ff5968}
+.timer-touch-surface.hold-armed .timer-digits,
+.timer-touch-surface.hold-armed .inspection-countdown strong{color:#53d889}
+.timer-hold-status{
+  margin:-9px 0 12px;
+  color:#ff6573;
+  font-size:11px;
+  font-weight:850;
+  letter-spacing:.7px;
+  text-align:center;
+}
+.timer-touch-surface.hold-armed .timer-hold-status{color:#53d889}
+.timer-touch-surface.is-running{cursor:pointer}
+@media(max-width:760px){
+  .timer-touch-surface{
+    min-height:210px;
+    width:100%;
+    margin:8px 0 4px;
+    padding:22px 10px 16px;
+    border:1px solid #3c4b65;
+    border-radius:20px;
+    background:radial-gradient(ellipse at center,#1c2a40 0%,#101a29 72%);
+    touch-action:none;
+    cursor:pointer;
+  }
+  .timer-touch-surface .timer-digits{
+    width:100%;
+    padding:24px 0 30px;
+    font-size:clamp(66px,19vw,100px);
+    letter-spacing:-2px;
+    line-height:1;
+  }
+  .timer-touch-surface .inspection-countdown{
+    width:100%;
+    min-height:170px;
+    margin:0;
+  }
+  .timer-touch-surface .timer-hold-status{
+    margin:0 0 4px;
+    font-size:10px;
+  }
+  .timer-controls .timer-main-action{display:none!important}
+  .timer-controls{margin-top:8px}
+}
