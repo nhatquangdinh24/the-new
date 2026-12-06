@@ -3,6 +3,8 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const allowedOrigins = new Set([
   "https://the-new-brown.vercel.app",
   "https://the-new-nhatquangdinh24-7109.vercel.app",
+  "https://the-new-git-main-nhatquangdinh24-7109.vercel.app",
+  "https://the-edyklck0r-nhatquangdinh24-7109.vercel.app",
 ]);
 
 function corsHeaders(origin: string | null) {
