@@ -64,7 +64,7 @@ export default function SiteHeader() {
 
   async function signOut() {
     await createClient().auth.signOut();
-    setAccount({ loading: false, id: "", username: "" });
+    setAccount({ loading: false, id: "", username: "", avatarUrl: "" });
     router.push("/");
     router.refresh();
   }
