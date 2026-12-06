@@ -322,7 +322,7 @@ export default function AccountPage() {
   async function createRoleTag(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isLeader) return;
-    const id = newRoleId.trim().toLowerCase().replace(/\\s+/g, "-");
+    const id = newRoleId.trim().toLowerCase().replace(/\s+/g, "-");
     const label = newRoleLabel.trim();
     if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(id)) {
       setError("Mã thẻ chỉ gồm chữ thường, số và dấu gạch ngang; dài 2–40 ký tự.");
