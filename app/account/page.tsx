@@ -539,7 +539,7 @@ export default function AccountPage() {
             <div className="account-avatar">
               {avatarPreviewUrl || avatarUrl ? <img src={avatarPreviewUrl || avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={36}/>}
               <label className="account-avatar-edit" title="Đổi ảnh đại diện"><Camera size={15}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { setAvatarFile(event.target.files?.[0] ?? null); setRemoveAvatar(false); }}/></label>
-              {(avatarPath || avatarUrl || avatarPreviewUrl) && <button type="button" className="account-avatar-remove" title="Xóa ảnh đại diện" aria-label="Xóa ảnh đại diện" onClick={() => { setAvatarFile(null); setRemoveAvatar(true); setAvatarPath(null); setAvatarUrl(""); }}><Trash2 size={14}/></button>}
+              {(avatarPath || avatarUrl || avatarPreviewUrl) && <button type="button" className="account-avatar-remove" title="Xóa ảnh đại diện" aria-label="Xóa ảnh đại diện" onClick={() => { setAvatarFile(null); setRemoveAvatar(true); setAvatarUrl(""); }}><Trash2 size={14}/></button>}
             </div>
             <div className="account-profile-copy">
               <h2>{displayName || username}</h2><p>@{username} · {status === "approved" ? "Đã được duyệt" : status === "suspended" ? "Đang bị tạm khóa" : "Chờ Leader phê duyệt"}</p>
