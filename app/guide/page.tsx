@@ -141,7 +141,7 @@ export default function GuidePage() {
     }))) as Formula[];
     if (rows.length) {
       const authorIds = Array.from(new Set(rows.map(row => row.author_id).filter((id): id is string => Boolean(id))));
-      if (authorIds.length) {
+      if (authorIds.length && userId) {
         const { data: profiles } = await supabase.from("profiles")
           .select("id,display_name,username").in("id", authorIds);
         const names: Record<string, string> = {};
@@ -153,7 +153,7 @@ export default function GuidePage() {
     } else setAuthorNames({});
     setFormulas(rows);
     setFormulaLoading(false);
-  }, [selected, steps, supabase, signAttachments]);
+  }, [selected, steps, supabase, signAttachments, userId]);
 
   useEffect(() => {
     void loadFormulas();
