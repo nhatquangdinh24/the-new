@@ -179,6 +179,7 @@ export default function AchievementsPage() {
   const [solves,setSolves]=useState<Solve[]>([]);
   const [ranking,setRanking]=useState<Ranking[]>([]);
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
+  const [selectedAllMemberId,setSelectedAllMemberId]=useState<string|null>(null);
   const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
   const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
@@ -222,7 +223,24 @@ export default function AchievementsPage() {
   });
   const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
   const sortedRanking=[...ranking].sort((a,b)=>(a.average_solve_ms??Infinity)-(b.average_solve_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
-  const displayHistory=tab==="all"&&canSeeAll?allHistory:historySolves.map(row=>({...row,memberName:"Bạn",username:""}));
+  const allMembers=useMemo(()=>{
+    const grouped=new Map<string,{profileId:string;memberName:string;username:string;rows:HistoryRow[]}>();
+    for(const row of allHistory){
+      const existing=grouped.get(row.profile_id);
+      if(existing)existing.rows.push(row);
+      else grouped.set(row.profile_id,{profileId:row.profile_id,memberName:row.memberName,username:row.username,rows:[row]});
+    }
+    return Array.from(grouped.values()).sort((a,b)=>
+      a.memberName.localeCompare(b.memberName,"vi",{sensitivity:"base"})||
+      a.username.localeCompare(b.username,"vi",{sensitivity:"base"})
+    );
+  },[allHistory]);
+  const selectedAllMember=allMembers.find(member=>member.profileId===selectedAllMemberId)??null;
+  const selectedAllMemberRows=selectedAllMember?.rows??[];
+  const selectedAllMemberThreeByThree=selectedAllMemberRows.filter(row=>row.puzzle_type==="3x3");
+  const selectedAllMemberPb=selectedAllMemberThreeByThree.map(effectiveTime).filter(Number.isFinite).reduce<number|null>((best,value)=>best===null||value<best?value:Math.min(best,value),null);
+  const selectedAllMemberAo5=averageOf(selectedAllMemberThreeByThree.slice(0,5));
+  const selectedAllMemberBestAo5=bestAverage(selectedAllMemberThreeByThree,5);
   const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
   const inspectionPenalty=inspectionElapsedMs>=17000?"dnf":inspectionElapsedMs>=15000?"plus2":"none";
 
@@ -426,7 +444,9 @@ export default function AchievementsPage() {
       const target=event.target;
       if(target instanceof HTMLElement){
         if(target.closest("input,textarea,select,[contenteditable='true']"))return;
-        if(target.closest(".timer-last-solve-actions,.timer-settings,.achievement-tabs,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head"))return;
+        if(target.closest(".timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,.achievement-recent-list,.achievement-table"))return;
+        const onAchievementTabs=Boolean(target.closest(".achievement-tabs"));
+        if(!onAchievementTabs&&target.closest("button,a,[role='button']"))return;
       }
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
       if(timerMode==="ready"||timerMode==="inspection"){
@@ -449,7 +469,7 @@ export default function AchievementsPage() {
         <header className="section-heading">
           <span className="leadership-kicker">THE SCRAMBLED · PERFORMANCE</span>
           <h1>Thành tích &amp; Bảng xếp hạng</h1>
-          <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12 và bảng xếp hạng chỉ tính lượt 3×3; màu Sub dựa trên trung bình toàn bộ lượt 3×3 hợp lệ từ đầu.</p>
+          <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12 và bảng xếp hạng chỉ tính lượt 3×3; màu Sub phản ánh Ao5 của 5 lượt 3×3 gần nhất.</p>
         </header>
         {!userId ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Đăng nhập để theo dõi thành tích</h2><p>Thành tích cá nhân và bảng xếp hạng dành cho thành viên đã được cấp quyền phù hợp.</p><Link className="primary" href="/login">Đăng nhập</Link></section> :
         !allowed ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Chưa được cấp quyền xem thành tích</h2><p>Leader cần cấp thẻ Speedcuber hoặc vai trò chuyên môn phù hợp trong mục Tài khoản.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section> :
@@ -575,15 +595,41 @@ export default function AchievementsPage() {
               </div>)}</div>}
           </section>:
           tab==="all"?<section className="panel achievement-history-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Khu vực dành cho Leader và Head Speedcuber, gồm tất cả loại Rubik.</p></div><span className="club-count">{allHistory.length} lượt</span></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Chọn tên thành viên để mở bảng thành tích và lịch sử riêng. Danh sách được sắp xếp theo tên.</p></div><span className="club-count">{allMembers.length} thành viên · {allHistory.length} lượt</span></div>
             {busy&&<p className="muted">Đang tải lịch sử...</p>}
             {allHistory.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu lịch sử.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
+              selectedAllMember?<div className="all-history-member-detail">
+                <div className="all-history-member-heading">
+                  <button type="button" className="secondary" onClick={()=>setSelectedAllMemberId(null)}><ArrowLeft size={15}/> Danh sách thành viên</button>
+                  <div><span className="leadership-label">MEMBER PERFORMANCE</span><h3>{selectedAllMember.memberName}</h3><small>@{selectedAllMember.username||"chưa có username"}</small></div>
+                  {selectedAllMemberAo5!==null&&<span className={"speed-band "+speedBandClass(selectedAllMemberAo5)} style={{color:speedBandColor(selectedAllMemberAo5)}}>{speedBand(selectedAllMemberAo5)}</span>}
+                </div>
+                <div className="achievement-stat-grid all-history-stat-grid">
+                  <article className="panel achievement-stat"><small>TỔNG LƯỢT GIẢI</small><strong>{selectedAllMemberRows.length}</strong><span>Tất cả loại Rubik</span></article>
+                  <article className="panel achievement-stat"><small>LƯỢT 3×3</small><strong>{selectedAllMemberThreeByThree.length}</strong><span>Dữ liệu tính thành tích</span></article>
+                  <article className="panel achievement-stat"><small>PERSONAL BEST · 3×3</small><strong>{formatTime(selectedAllMemberPb)}</strong><span>Lượt đơn nhanh nhất</span></article>
+                  <article className="panel achievement-stat"><small>AO5 GẦN NHẤT · 3×3</small><strong>{formatTime(selectedAllMemberAo5)}</strong><span>{selectedAllMemberThreeByThree.length>=5?"5 lượt gần nhất":"Cần ít nhất 5 lượt 3×3"}</span></article>
+                  <article className="panel achievement-stat"><small>BEST AO5 · 3×3</small><strong>{formatTime(selectedAllMemberBestAo5)}</strong><span>Kỷ lục trung bình 5 lượt</span></article>
+                </div>
+                <div className="achievement-panel-title"><strong>Lịch sử của {selectedAllMember.memberName}</strong><span className="club-count">{selectedAllMemberRows.length} lượt giải</span></div>
+                <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{selectedAllMemberRows.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem chi tiết</button></td></tr>)}</tbody></table></div>
+              </div>:
+              <div className="all-history-member-grid">{allMembers.map(member=>{
+                const memberThreeByThree=member.rows.filter(row=>row.puzzle_type==="3x3");
+                const memberAo5=averageOf(memberThreeByThree.slice(0,5));
+                return <button type="button" className="all-history-member-card" key={member.profileId} onClick={()=>setSelectedAllMemberId(member.profileId)}>
+                  <span className="all-history-member-avatar">{(member.memberName||member.username||"?").trim().slice(0,1).toUpperCase()}</span>
+                  <span className="all-history-member-name"><strong>{member.memberName}</strong><small>@{member.username||"chưa có username"}</small></span>
+                  <span className="all-history-member-count">{member.rows.length} lượt · {memberThreeByThree.length} lượt 3×3</span>
+                  <span className="all-history-member-ao5">{memberAo5===null?"Chưa đủ 5 lượt":"Ao5 "+formatTime(memberAo5)}</span>
+                  <span className="all-history-member-open">Mở thành tích <span>→</span></span>
+                </button>;
+              })}</div>}
           </section>:
           <section className="panel achievement-ranking-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo thời gian trung bình của tất cả lượt 3×3 hợp lệ từ đầu; lượt +2 đã cộng phạt, DNF không đưa vào phép tính trung bình. Ao5/Ao12 và PB hiển thị để tham khảo. Màu tên và nhãn Sub được xác định theo trung bình toàn bộ lượt.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Thứ hạng sắp theo trung bình tất cả lượt 3×3 hợp lệ; màu tên và nhãn Sub được xác định theo Ao5 của 5 lượt gần nhất. Lượt +2 đã cộng phạt, DNF được xử lý theo quy tắc Ao5. Ao5/Ao12 và PB hiển thị để tham khảo.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
             {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.average_solve_ms)} style={{color:speedBandColor(row.average_solve_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.average_solve_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.average_solve_ms)} style={{color:speedBandColor(row.average_solve_ms)}}>{speedBand(row.average_solve_ms)}</span></td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.current_ao5_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
           </section>}
         </>}
       </div>
