@@ -208,7 +208,7 @@ export default function AchievementsPage() {
   const ao12=averageOf(threeByThreeSolves.slice(0,12));
   const bestAo5=bestAverage(threeByThreeSolves,5);
   const bestAo12=bestAverage(threeByThreeSolves,12);
-  const chartSolves=threeByThreeSolves.slice().reverse();
+  const chartSolves=threeByThreeSolves.slice(0,10).reverse();
   const latestSolve=solves[0]??null;
   const chartWidth=Math.max(720,chartSolves.length*70+120);
   const chartMinValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.min(value,effectiveTime(solve)):value,Number.POSITIVE_INFINITY);
@@ -561,7 +561,7 @@ export default function AchievementsPage() {
               <article className="panel achievement-stat latest-solve-stat"><small>LƯỢT GIẢI MỚI NHẤT</small><strong>{latestSolve?(latestSolve.penalty==="dnf"?"DNF":formatTime(effectiveTime(latestSolve))):"—"}</strong><span>{latestSolve?puzzleLabel(latestSolve.puzzle_type)+" · "+new Date(latestSolve.solved_at).toLocaleString("vi-VN"):"Chưa có lượt giải nào"}</span><em>{latestSolve?"Ghi chú: "+(latestSolve.note?.trim()||"Không có ghi chú")+" · "+(latestSolve.puzzle_type==="3x3"?"Được tính vào thống kê 3×3":"Lưu riêng, không tính vào BXH 3×3"):"Lượt giải ở mọi loại Rubik sẽ được ghi nhận tại đây."}</em></article>
             </div>
             <div className="panel achievement-chart-panel">
-              <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ toàn bộ lượt giải từ đầu</h2><p className="muted">Đang hiển thị {chartSolves.length} lượt 3×3, theo thứ tự từ cũ đến mới.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
+              <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ 10 lượt giải gần nhất</h2><p className="muted">Chỉ hiển thị thời gian của 10 lượt 3×3 gần nhất; các lượt cũ hơn không hiện trên biểu đồ.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
                 <div className="achievement-chart-scroll line-chart-scroll">
                   <svg className="line-history-chart" width={chartWidth} height="260" viewBox={"0 0 "+chartWidth+" 260"} role="img" aria-label="Biểu đồ đường toàn bộ lượt giải 3×3 từ đầu">
