@@ -17,7 +17,7 @@ type Step = {
   description: string;
   sort_order: number;
 };
-type Attachment = { path: string; name: string; mimeType: string; size: number; url?: string };
+type Attachment = { path: string; name: string; mimeType: string; size: number; url?: string; downloadUrl?: string };
 type Formula = {
   id: string;
   author_id: string | null;
@@ -40,7 +40,7 @@ function AttachmentPreview({ items }: { items: Attachment[] }) {
             <img src={item.url} alt={item.name}/>
           </a>
           <figcaption>
-            <a className="club-attachment-download" href={item.url} target="_blank" rel="noreferrer" download={item.name}>
+            <a className="club-attachment-download" href={item.downloadUrl || item.url} target="_blank" rel="noreferrer" download={item.name}>
               <Download size={15}/> {item.name} · Mở / lưu ảnh
             </a>
           </figcaption>
@@ -51,7 +51,7 @@ function AttachmentPreview({ items }: { items: Attachment[] }) {
   return (
     <div className="guide-attachment-grid">
       {items.map(item => (
-        <a className="guide-attachment-item" href={item.url || "#"} key={item.path} target="_blank" rel="noreferrer" download={item.name}>
+        <a className="guide-attachment-item" href={item.downloadUrl || item.url || "#"} key={item.path} target="_blank" rel="noreferrer" download={item.name}>
           {item.mimeType.startsWith("image/") && item.url
             ? <img src={item.url} alt={item.name}/>
             : <span className="guide-attachment-file"><Download size={19}/></span>}
@@ -115,8 +115,11 @@ export default function GuidePage() {
     return Promise.all(rows.map(async item => {
       if (!item?.path) return item;
       if (item.path.startsWith("http")) return { ...item, url: item.path };
-      const { data } = await supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12);
-      return { ...item, url: data?.signedUrl ?? "" };
+      const [{ data: viewData }, { data: downloadData }] = await Promise.all([
+        supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12),
+        supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12, { download: item.name }),
+      ]);
+      return { ...item, url: viewData?.signedUrl ?? "", downloadUrl: downloadData?.signedUrl ?? viewData?.signedUrl ?? "" };
     }));
   }, [supabase]);
 
