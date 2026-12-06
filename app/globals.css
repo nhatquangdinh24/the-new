@@ -1092,3 +1092,68 @@
  .topbar>.login-btn{padding:7px 10px!important;min-height:33px;font-size:10px!important}
  .club-attachment-hero img{max-height:360px}
 }
+
+
+/* Sub-steps for the Layer by Layer last layer. */
+.guide-substep-list button{justify-content:flex-start;min-height:54px}
+.guide-substep-list button>svg{margin-left:auto;color:#9ab7f5}
+.guide-substep-number{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;border:1px solid #75613a;border-radius:9px;background:#483a1d;color:#ffe18c!important;font-size:12px!important;font-weight:850}
+.guide-formula-section{display:grid;gap:14px;margin-top:8px}
+.guide-formula-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.guide-formula-heading h3{margin:4px 0 0}
+.guide-formula-post-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;color:#93a8c7;font-size:10px}
+.guide-formula-post-meta time{color:#7789a3}
+.guide-formula-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.guide-formula-actions button{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border-radius:9px;font-size:11px}
+.guide-formula-composer{display:grid;gap:13px;margin-top:24px;padding:20px;border:1px solid #425a7e;border-radius:17px;background:linear-gradient(145deg,#18263b,#111a28)}
+.guide-formula-composer>.muted{margin:0;font-size:11px;line-height:1.65}
+.guide-formula-form{display:grid;gap:12px}
+.guide-formula-form>label{display:grid;gap:7px;color:#d5e0f1;font-size:12px;font-weight:700}
+.guide-formula-form input:not([type=file]),.guide-formula-form textarea{width:100%;padding:11px 13px;border:1px solid #3a4b65;border-radius:10px;background:#0d1522;color:#f0f4fb;font:inherit;font-size:13px;outline:none}
+.guide-formula-form input:focus,.guide-formula-form textarea:focus{border-color:#86a8e8;box-shadow:0 0 0 3px #7195f122}
+.guide-paste-zone{display:grid;justify-items:center;gap:5px;padding:19px;border:1px dashed #607da9;border-radius:13px;background:#17263c;color:#b9ccef;text-align:center;cursor:text}
+.guide-paste-zone:focus{outline:2px solid #86a8e8;outline-offset:2px;background:#1b2d48}
+.guide-paste-zone strong{color:#e2edff;font-size:12px}
+.guide-paste-zone span,.guide-paste-zone small{color:#92a8c8;font-size:10px;line-height:1.5}
+.guide-existing-attachments,.guide-pending-files{display:grid;gap:8px;color:#c9d7ee;font-size:11px}
+.guide-existing-attachments>div,.guide-pending-files{display:flex;gap:7px;flex-wrap:wrap}
+.guide-existing-attachments span,.guide-pending-files span{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #3d506d;border-radius:9px;background:#121f31;color:#c5d7f3;font-size:10px}
+.guide-existing-attachments button,.guide-pending-files button{display:grid;place-items:center;width:19px;height:19px;padding:0;border:0;border-radius:6px;background:#3b2830;color:#ffcbd1}
+.guide-attachment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;margin-top:12px}
+.guide-attachment-item{display:flex;align-items:center;gap:9px;min-width:0;padding:8px;border:1px solid #374962;border-radius:10px;background:#111b2a;color:#dce7f8;text-decoration:none}
+.guide-attachment-item img{width:62px;height:54px;object-fit:cover;border-radius:7px}
+.guide-attachment-file{display:grid;place-items:center;flex:0 0 62px;height:54px;border-radius:7px;background:#253752;color:#bdd0f1}
+.guide-attachment-item>span:last-child{display:grid;gap:4px;min-width:0}
+.guide-attachment-item strong{overflow:hidden;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.guide-attachment-item small{color:#8ea2bf;font-size:9px}
+.guide-detail>.auth-error,.guide-detail>.auth-success{margin:0}
+
+.account-role-create{display:grid;grid-template-columns:1fr 1.3fr 1fr auto auto;align-items:end;gap:10px;padding:14px;border:1px solid #34465f;border-radius:13px;background:#121b29}
+.account-role-create>label,.account-role-edit>label{display:grid;gap:6px;color:#cbd8eb;font-size:11px;font-weight:700}
+.account-role-create input:not([type=checkbox]),.account-role-create select,.account-role-edit input,.account-role-edit select{width:100%;min-width:0;padding:10px;border:1px solid #3b4a61;border-radius:9px;background:#0e1724;color:#edf3fc;font:inherit;font-size:11px}
+.account-role-head-toggle{display:flex!important;align-items:center;gap:7px;white-space:nowrap}
+.account-role-head-toggle input{accent-color:#84a4f2}
+.account-role-create>button{padding:10px 12px;border-radius:9px;font-size:11px;white-space:nowrap}
+.account-role-catalog{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px;margin-top:14px}
+.account-role-catalog-card{display:grid;gap:10px;min-width:0;padding:13px;border:1px solid #34465f;border-radius:12px;background:#172235}
+.account-role-catalog-card>div:first-child{display:grid;gap:4px}
+.account-role-catalog-card strong{color:#edf3fb;font-size:12px}
+.account-role-catalog-card small{color:#91a5c1;font-size:9px}
+.account-role-catalog-actions{display:flex;gap:7px;flex-wrap:wrap}
+.account-role-catalog-actions button{padding:7px 10px;border-radius:8px;font-size:10px}
+.account-role-edit{display:grid;gap:9px}
+.account-role-edit>div{display:flex;gap:8px}
+.account-role-edit>div button{flex:1;padding:8px;border-radius:8px;font-size:10px}
+@media(max-width:900px){
+ .account-role-create{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .account-role-create>button{grid-column:1/-1}
+}
+@media(max-width:650px){
+ .guide-formula-composer{padding:14px}
+ .guide-formula-heading{align-items:flex-start;flex-direction:column}
+ .guide-formula-heading>button{align-self:flex-start}
+ .guide-formula-post-meta{align-items:flex-start;flex-direction:column}
+ .account-role-create{grid-template-columns:1fr}
+ .account-role-create>button{grid-column:auto}
+ .account-role-catalog{grid-template-columns:1fr}
+}
