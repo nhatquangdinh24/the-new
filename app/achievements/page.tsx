@@ -200,6 +200,10 @@ export default function AchievementsPage() {
   const saveLockRef=useRef(false);
   const spaceKeyDownRef=useRef(false);
   const spaceStoppedSolveRef=useRef(false);
+  const holdTimeoutRef=useRef<number|null>(null);
+  const holdArmedRef=useRef(false);
+  const pointerHoldRef=useRef(false);
+  const [holdVisual,setHoldVisual]=useState<"idle"|"holding"|"armed">("idle");
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
@@ -440,6 +444,50 @@ export default function AchievementsPage() {
     setBusy(false);
   }
 
+  function beginTimerHold(){
+    if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
+    holdArmedRef.current=false;
+    setHoldVisual("holding");
+    holdTimeoutRef.current=window.setTimeout(()=>{
+      holdArmedRef.current=true;
+      setHoldVisual("armed");
+    },3000);
+  }
+  function cancelTimerHold(){
+    if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
+    holdTimeoutRef.current=null;
+    holdArmedRef.current=false;
+    setHoldVisual("idle");
+  }
+  function finishTimerHold(){
+    if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
+    holdTimeoutRef.current=null;
+    const armed=holdArmedRef.current;
+    holdArmedRef.current=false;
+    setHoldVisual("idle");
+    if(!armed||!allowed||!userId||loading||busy||penaltyBusy)return;
+    if(timerMode==="ready"){
+      if(inspectionEnabled)startInspection();
+      else startSolving();
+    }else if(timerMode==="inspection"){
+      startSolving();
+    }
+  }
+  function handleTimerPointerDown(event:React.PointerEvent<HTMLDivElement>){
+    if(event.pointerType!=="touch"&&event.pointerType!=="pen")return;
+    if(!allowed||!userId||loading||busy||penaltyBusy)return;
+    event.preventDefault();
+    pointerHoldRef.current=true;
+    if(timerMode==="running"){stopSolving();return;}
+    if(timerMode==="ready"||timerMode==="inspection")beginTimerHold();
+  }
+  function handleTimerPointerUp(event:React.PointerEvent<HTMLDivElement>){
+    if(!pointerHoldRef.current)return;
+    event.preventDefault();
+    pointerHoldRef.current=false;
+    if(timerMode==="running")return;
+    finishTimerHold();
+  }
   useEffect(()=>{
     const isEditableTarget=(target:EventTarget|null)=>{
       return target instanceof HTMLElement
@@ -448,59 +496,36 @@ export default function AchievementsPage() {
     const isTimerExcludedArea=(target:EventTarget|null)=>{
       return target instanceof HTMLElement && !!target.closest(
         ".achievement-tabs,.timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,"+
-        ".solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,"+
+        ".solve-detail-modal,.all-history-member-grid,.all-history-member-detail,"+
         ".achievement-recent-list,.achievement-table"
       );
     };
     const handleSpaceDown=(event:KeyboardEvent)=>{
       if(event.code!=="Space"||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
-      if(isEditableTarget(event.target))return;
-
-      // Space scrolls the document by default. Always cancel that browser action
-      // on this page before deciding whether the timer should consume the key.
+      if(isEditableTarget(event.target)||isTimerExcludedArea(event.target))return;
+      if(!allowed||!userId||loading||busy||penaltyBusy)return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if(isTimerExcludedArea(event.target))return;
-
-      const target=event.target instanceof HTMLElement?event.target:null;
-      const inTimer=!!target?.closest(".timer-panel");
-      const focusedControl=!!target?.closest("button,a,[role='button']");
-      if(focusedControl&&!inTimer)return;
-      if(!allowed||!userId||loading||busy||penaltyBusy)return;
-
       spaceKeyDownRef.current=true;
       spaceStoppedSolveRef.current=false;
       if(timerMode==="running"){
         spaceStoppedSolveRef.current=true;
         stopSolving();
+      }else if(timerMode==="ready"||timerMode==="inspection"){
+        beginTimerHold();
       }
     };
     const handleSpaceUp=(event:KeyboardEvent)=>{
-      if(event.code!=="Space")return;
+      if(event.code!=="Space"||!spaceKeyDownRef.current)return;
       if(isEditableTarget(event.target))return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      if(!spaceKeyDownRef.current)return;
       spaceKeyDownRef.current=false;
       if(spaceStoppedSolveRef.current){
         spaceStoppedSolveRef.current=false;
         return;
       }
-      if(isTimerExcludedArea(event.target))return;
-      const target=event.target instanceof HTMLElement?event.target:null;
-      const inTimer=!!target?.closest(".timer-panel");
-      const focusedControl=!!target?.closest("button,a,[role='button']");
-      if(focusedControl&&!inTimer)return;
-      if(!allowed||!userId||loading||busy||penaltyBusy)return;
-
-      // csTimer-style: hold Space to arm, release to start; press Space again
-      // to stop. With inspection enabled, the first release starts inspection.
-      if(timerMode==="ready"){
-        if(inspectionEnabled)startInspection();
-        else startSolving();
-      }else if(timerMode==="inspection"){
-        startSolving();
-      }
+      finishTimerHold();
     };
     window.addEventListener("keydown",handleSpaceDown,true);
     window.addEventListener("keyup",handleSpaceUp,true);
@@ -509,6 +534,7 @@ export default function AchievementsPage() {
       window.removeEventListener("keyup",handleSpaceUp,true);
       spaceKeyDownRef.current=false;
       spaceStoppedSolveRef.current=false;
+      if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
     };
   },[allowed,userId,loading,busy,penaltyBusy,timerMode,inspectionEnabled,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
   return (
@@ -540,13 +566,25 @@ export default function AchievementsPage() {
             </div>
             <div className="scramble-box"><small>{puzzleLabel(puzzleType).toUpperCase()} · SCRAMBLE</small><p>{scramble}</p></div>
 
-            {timerMode==="inspection"?
-              <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
-                <small>INSPECTION · 15 GIÂY</small>
-                <strong>{inspectionElapsedMs>=17000?"DNF":inspectionElapsedMs>=15000?"+2":Math.ceil(inspectionRemaining/1000)}</strong>
-                <span>{inspectionElapsedMs>=17000?"Đã quá 17 giây · DNF tự động":inspectionElapsedMs>=15000?"Đã quá 15 giây · +2 tự động":"Bắt đầu giải trước khi hết giờ inspection"}</span>
-              </div>:
-              <div className="timer-digits">{formatClock(elapsedMs)}</div>}
+            <div
+              className={"timer-touch-surface hold-"+holdVisual+(timerMode==="running"?" is-running":"")}
+              onPointerDown={handleTimerPointerDown}
+              onPointerUp={handleTimerPointerUp}
+              onPointerCancel={()=>{pointerHoldRef.current=false;cancelTimerHold();}}
+              onContextMenu={event=>event.preventDefault()}
+              role="button"
+              aria-label={timerMode==="running"?"Chạm để dừng đồng hồ":"Giữ 3 giây rồi thả để bắt đầu đồng hồ"}
+            >
+              {timerMode==="inspection"?
+                <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
+                  <small>INSPECTION · 15 GIÂY</small>
+                  <strong>{inspectionElapsedMs>=17000?"DNF":inspectionElapsedMs>=15000?"+2":Math.ceil(inspectionRemaining/1000)}</strong>
+                  <span>{inspectionElapsedMs>=17000?"Đã quá 17 giây · DNF tự động":inspectionElapsedMs>=15000?"Đã quá 15 giây · +2 tự động":"Giữ 3 giây rồi thả để bắt đầu giải"}</span>
+                </div>:
+                <div className="timer-digits">{formatClock(elapsedMs)}</div>}
+              {timerMode!=="running"&&timerMode!=="stopped"&&holdVisual!=="idle"&&
+                <div className="timer-hold-status">{holdVisual==="armed"?"ĐÃ SẴN SÀNG · THẢ TAY ĐỂ BẮT ĐẦU":"GIỮ ĐỦ 3 GIÂY ĐỂ SẴN SÀNG"}</div>}
+            </div>
             <div className="timer-controls">
               {timerMode==="running"?
                 <button className="primary timer-main-action stop" onClick={stopSolving}><Pause size={19}/> Dừng lượt giải</button>:
@@ -572,7 +610,7 @@ export default function AchievementsPage() {
                 <input type="checkbox" checked={inspectionAutoPenalty} disabled={!inspectionEnabled||timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(inspectionEnabled,event.target.checked)}/>
               </label>
             </details>
-            {timerMode==="ready"&&<p className="timer-keyboard-hint">Giữ Space rồi thả để bắt đầu · Nhấn Space lần nữa để dừng và tự động lưu kết quả.</p>}
+            {timerMode==="ready"&&<p className="timer-keyboard-hint">Giữ Space 3 giây đến khi số chuyển xanh rồi thả để bắt đầu · Nhấn Space để dừng.</p>}
             {timerMode==="stopped"&&!busy&&error&&<div className="save-solve-panel">
               <span>Chưa lưu được kết quả. Thời gian vẫn đang được giữ lại.</span>
               <button className="primary" onClick={()=>void saveSolve(elapsedMs,penalty)}><RefreshCw size={16}/> Thử lưu lại</button>
