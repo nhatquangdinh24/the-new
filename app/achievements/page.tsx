@@ -198,6 +198,8 @@ export default function AchievementsPage() {
   const [lastSavedSolve,setLastSavedSolve]=useState<Solve|null>(null);
   const [penaltyBusy,setPenaltyBusy]=useState(false);
   const saveLockRef=useRef(false);
+  const spaceKeyDownRef=useRef(false);
+  const spaceStoppedSolveRef=useRef(false);
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
@@ -439,42 +441,75 @@ export default function AchievementsPage() {
   }
 
   useEffect(()=>{
-    const handleTimerShortcut=(event:KeyboardEvent)=>{
-      if(event.key!=="Enter"||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
-      const target=event.target instanceof HTMLElement?event.target:null;
-
-      // Keep Enter available for normal text entry, but suppress the browser's
-      // implicit button activation / page scrolling everywhere else on this page.
-      if(target?.closest("input,textarea,select,[contenteditable='true'],[role='textbox']"))return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-
-      const inTimerControls=!!target?.closest(".timer-controls");
-      const inTimerPanel=!!target?.closest(".timer-panel");
-      const inOtherInteractiveArea=!!target?.closest(
+    const isEditableTarget=(target:EventTarget|null)=>{
+      return target instanceof HTMLElement
+        && !!target.closest("input,textarea,select,[contenteditable='true'],[role='textbox']");
+    };
+    const isTimerExcludedArea=(target:EventTarget|null)=>{
+      return target instanceof HTMLElement && !!target.closest(
         ".achievement-tabs,.timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,"+
         ".solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,"+
         ".achievement-recent-list,.achievement-table"
       );
-      if(inOtherInteractiveArea)return;
+    };
+    const handleSpaceDown=(event:KeyboardEvent)=>{
+      if(event.code!=="Space"||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
+      if(isEditableTarget(event.target))return;
 
-      // Enter works while the timer panel is focused, its controls are focused,
-      // or the page body has focus (the normal state after opening this page).
+      // Space scrolls the document by default. Always cancel that browser action
+      // on this page before deciding whether the timer should consume the key.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(isTimerExcludedArea(event.target))return;
+
+      const target=event.target instanceof HTMLElement?event.target:null;
+      const inTimer=!!target?.closest(".timer-panel");
       const focusedControl=!!target?.closest("button,a,[role='button']");
-      if(focusedControl&&!inTimerControls&&!inTimerPanel)return;
+      if(focusedControl&&!inTimer)return;
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
 
+      spaceKeyDownRef.current=true;
+      spaceStoppedSolveRef.current=false;
+      if(timerMode==="running"){
+        spaceStoppedSolveRef.current=true;
+        stopSolving();
+      }
+    };
+    const handleSpaceUp=(event:KeyboardEvent)=>{
+      if(event.code!=="Space")return;
+      if(isEditableTarget(event.target))return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(!spaceKeyDownRef.current)return;
+      spaceKeyDownRef.current=false;
+      if(spaceStoppedSolveRef.current){
+        spaceStoppedSolveRef.current=false;
+        return;
+      }
+      if(isTimerExcludedArea(event.target))return;
+      const target=event.target instanceof HTMLElement?event.target:null;
+      const inTimer=!!target?.closest(".timer-panel");
+      const focusedControl=!!target?.closest("button,a,[role='button']");
+      if(focusedControl&&!inTimer)return;
+      if(!allowed||!userId||loading||busy||penaltyBusy)return;
+
+      // csTimer-style: hold Space to arm, release to start; press Space again
+      // to stop. With inspection enabled, the first release starts inspection.
       if(timerMode==="ready"){
         if(inspectionEnabled)startInspection();
         else startSolving();
       }else if(timerMode==="inspection"){
         startSolving();
-      }else if(timerMode==="running"){
-        stopSolving();
       }
     };
-    window.addEventListener("keydown",handleTimerShortcut,true);
-    return()=>window.removeEventListener("keydown",handleTimerShortcut,true);
+    window.addEventListener("keydown",handleSpaceDown,true);
+    window.addEventListener("keyup",handleSpaceUp,true);
+    return()=>{
+      window.removeEventListener("keydown",handleSpaceDown,true);
+      window.removeEventListener("keyup",handleSpaceUp,true);
+      spaceKeyDownRef.current=false;
+      spaceStoppedSolveRef.current=false;
+    };
   },[allowed,userId,loading,busy,penaltyBusy,timerMode,inspectionEnabled,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
   return (
     <main className="section-page achievements-page">
@@ -537,7 +572,7 @@ export default function AchievementsPage() {
                 <input type="checkbox" checked={inspectionAutoPenalty} disabled={!inspectionEnabled||timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(inspectionEnabled,event.target.checked)}/>
               </label>
             </details>
-            {timerMode==="ready"&&<p className="timer-keyboard-hint">Nhấn Enter để bắt đầu · Enter lần nữa để dừng và tự động lưu kết quả.</p>}
+            {timerMode==="ready"&&<p className="timer-keyboard-hint">Giữ Space rồi thả để bắt đầu · Nhấn Space lần nữa để dừng và tự động lưu kết quả.</p>}
             {timerMode==="stopped"&&!busy&&error&&<div className="save-solve-panel">
               <span>Chưa lưu được kết quả. Thời gian vẫn đang được giữ lại.</span>
               <button className="primary" onClick={()=>void saveSolve(elapsedMs,penalty)}><RefreshCw size={16}/> Thử lưu lại</button>
