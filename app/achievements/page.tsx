@@ -441,27 +441,45 @@ export default function AchievementsPage() {
   useEffect(()=>{
     const handleTimerShortcut=(event:KeyboardEvent)=>{
       if(event.key!=="Enter"||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
-      const target=event.target;
-      if(target instanceof HTMLElement){
-        if(target.closest("input,textarea,select,[contenteditable='true']"))return;
-        if(target.closest(".timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,.achievement-recent-list,.achievement-table"))return;
-        if(target.closest(".achievement-tabs")){event.preventDefault();event.stopPropagation();return;}
-        if(target.closest("button,a,[role='button']"))return;
+      const target=event.target instanceof HTMLElement?event.target:null;
+      if(target?.closest("input,textarea,select,[contenteditable='true'],[role='textbox']"))return;
+
+      // Enter must never trigger a focused navigation/action control or the browser's
+      // default form/scroll behavior. Only controls inside the timer action row map
+      // to the timer; other interactive areas keep their own keyboard behavior.
+      const inTimerControls=!!target?.closest(".timer-controls");
+      const inOtherInteractiveArea=!!target?.closest(
+        ".achievement-tabs,.timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,"+
+        ".solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,"+
+        ".achievement-recent-list,.achievement-table"
+      );
+      const focusedControl=!!target?.closest("button,a,[role='button']");
+      if(inOtherInteractiveArea){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      if(focusedControl&&!inTimerControls){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
       }
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
-      if(timerMode==="ready"||timerMode==="inspection"){
-        event.preventDefault();
-        event.stopPropagation();
+
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if(timerMode==="ready"){
+        if(inspectionEnabled)startInspection();
+        else startSolving();
+      }else if(timerMode==="inspection"){
         startSolving();
       }else if(timerMode==="running"){
-        event.preventDefault();
-        event.stopPropagation();
         stopSolving();
       }
     };
     window.addEventListener("keydown",handleTimerShortcut,true);
     return()=>window.removeEventListener("keydown",handleTimerShortcut,true);
-  },[allowed,userId,loading,busy,penaltyBusy,timerMode,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
+  },[allowed,userId,loading,busy,penaltyBusy,timerMode,inspectionEnabled,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
   return (
     <main className="section-page achievements-page">
       <div className="section-shell">
