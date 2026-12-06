@@ -53,6 +53,7 @@ export default function AccountPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -170,6 +171,13 @@ export default function AccountPage() {
   }, [resolveAvatar, supabase]);
 
   useEffect(() => {
+    if (!avatarFile) { setAvatarPreviewUrl(""); return; }
+    const previewUrl = URL.createObjectURL(avatarFile);
+    setAvatarPreviewUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [avatarFile]);
+
+  useEffect(() => {
     let active = true;
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
@@ -194,30 +202,54 @@ export default function AccountPage() {
       setError("Username dài 3–24 ký tự, chỉ gồm chữ thường, số và dấu gạch dưới.");
       setBusy(false); return;
     }
+
     let nextAvatarPath = avatarPath;
+    let uploadedAvatarPath: string | null = null;
     if (avatarFile) {
+      if (!avatarFile.type.startsWith("image/")) {
+        setError("Ảnh đại diện phải là tệp hình ảnh hợp lệ.");
+        setBusy(false); return;
+      }
+      if (avatarFile.size > 50 * 1024 * 1024) {
+        setError("Ảnh đại diện không được vượt quá 50 MB.");
+        setBusy(false); return;
+      }
       const extension = avatarFile.name.split(".").pop()?.toLowerCase() || "jpg";
       const path = "avatars/" + userId + "/" + crypto.randomUUID() + "." + extension;
       const { error: uploadError } = await supabase.storage.from("club-media").upload(path, avatarFile, {
         contentType: avatarFile.type || "application/octet-stream", cacheControl: "3600", upsert: false,
       });
-      if (uploadError) { setError("Không thể tải ảnh đại diện: " + uploadError.message); setBusy(false); return; }
+      if (uploadError) {
+        setError("Không thể tải ảnh đại diện lên kho lưu trữ: " + uploadError.message);
+        setBusy(false); return;
+      }
+      uploadedAvatarPath = path;
       nextAvatarPath = path;
     }
-    const { error: updateError } = await supabase.from("profiles").update({
+
+    // updated_at is intentionally omitted: the authenticated role has only
+    // column-level permission for the editable profile fields.
+    const { data: updatedProfile, error: updateError } = await supabase.from("profiles").update({
       username: normalizedUsername,
       display_name: displayName.trim() || normalizedUsername,
       avatar_url: nextAvatarPath,
-      updated_at: new Date().toISOString(),
-    }).eq("id", userId);
-    if (updateError) {
-      setError(updateError.message.includes("profiles_username_lower_unique") ? "Username này đã được người khác sử dụng." : updateError.message);
+    }).eq("id", userId).select("id").maybeSingle();
+
+    if (updateError || !updatedProfile) {
+      if (uploadedAvatarPath) await supabase.storage.from("club-media").remove([uploadedAvatarPath]);
+      const message = updateError?.message || "Không tìm thấy hồ sơ để cập nhật.";
+      setError(message.includes("profiles_username_lower_unique") || updateError?.code === "23505"
+        ? "Username này đã được người khác sử dụng."
+        : "Không thể lưu hồ sơ: " + message);
     } else {
+      if (avatarPath && avatarPath !== nextAvatarPath && avatarPath.startsWith("avatars/" + userId + "/")) {
+        await supabase.storage.from("club-media").remove([avatarPath]);
+      }
       setAvatarPath(nextAvatarPath);
       setAvatarUrl(await resolveAvatar(nextAvatarPath));
       setAvatarFile(null);
       await supabase.from("activity_logs").insert({ actor_id: userId, action: "profile_updated", target_type: "profile", target_id: userId, details: { username: normalizedUsername } });
-      setNotice("Thông tin tài khoản đã được cập nhật.");
+      setNotice("Thông tin tài khoản và ảnh đại diện đã được cập nhật.");
       await loadAccount(userId, email);
     }
     setBusy(false);
@@ -502,7 +534,7 @@ export default function AccountPage() {
         <section className="panel account-panel">
           <div className="account-profile-top">
             <div className="account-avatar">
-              {avatarUrl ? <img src={avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={36}/>}
+              {avatarPreviewUrl || avatarUrl ? <img src={avatarPreviewUrl || avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={36}/>}
               <label className="account-avatar-edit" title="Đổi ảnh đại diện"><Camera size={15}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => setAvatarFile(event.target.files?.[0] ?? null)}/></label>
             </div>
             <div className="account-profile-copy">
@@ -519,7 +551,7 @@ export default function AccountPage() {
               <label>Tên hiển thị<input value={displayName} onChange={event => setDisplayName(event.target.value)} maxLength={80} required/></label>
               <label>Username đăng nhập<input value={username} onChange={event => setUsername(event.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" required/><small>Chỉ dùng chữ không dấu, số và dấu gạch dưới.</small></label>
               <label>Email đăng ký<input value={email} disabled readOnly/><small>Email chỉ dùng xác minh và khôi phục mật khẩu.</small></label>
-              <label>Ảnh đại diện<input value={avatarFile?.name ?? "Chưa chọn ảnh mới"} disabled readOnly/><small>Chọn biểu tượng máy ảnh phía trên để thay ảnh.</small></label>
+              <label>Ảnh đại diện<input value={avatarFile?.name ?? "Chưa chọn ảnh mới"} disabled readOnly/><small>{avatarFile ? "Ảnh đã được chọn và xem trước. Nhấn Lưu thông tin cá nhân để áp dụng." : "Chọn biểu tượng máy ảnh phía trên để thay ảnh."}</small></label>
             </div>
             <button className="primary" type="submit" disabled={busy}><Save size={17}/> Lưu thông tin cá nhân</button>
           </form>
