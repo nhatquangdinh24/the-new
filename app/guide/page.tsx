@@ -384,7 +384,6 @@ export default function GuidePage() {
               {methods.length === 0 && <div className="panel guide-empty"><strong>Chưa có phương pháp giải</strong><p>Danh mục phương pháp sẽ hiển thị sau khi được thiết lập.</p></div>}
             </div>
           )}
-        }
       </div>
     </main>
   );
