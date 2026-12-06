@@ -257,7 +257,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     rows.sort((a,b)=>new Date(a.created_at).getTime()-new Date(b.created_at).getTime());
     setMessages(rows);
     setPinnedMessageIds(pinIds);
-    const authorIds = Array.from(new Set(rows.map(row => row.author_id)));
+    const authorIds = Array.from(new Set(rows.map(row => row.author_id).filter(Boolean)));
     if (authorIds.length) {
       const { data: profiles } = await supabase.from("profiles").select("id,display_name,username").in("id", authorIds);
       const names: Record<string, string> = {};
@@ -284,7 +284,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
       if (batch.length<500) break;
     }
     setRoomMedia(found);
-    const authorIds=Array.from(new Set(found.map(row=>row.author_id)));
+    const authorIds=Array.from(new Set(found.map(row=>row.author_id).filter(Boolean)));
     if(authorIds.length){
       const {data:profiles}=await supabase.from("profiles").select("id,display_name,username").in("id",authorIds);
       setMemberNames(current=>({...current,...Object.fromEntries((profiles??[]).map(profile=>[profile.id,profile.display_name?.trim()||profile.username]))}));
