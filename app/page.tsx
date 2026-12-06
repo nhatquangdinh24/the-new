@@ -86,12 +86,11 @@ function applyCubeMove(pieces:Cubie[],move:string):Cubie[]{
 function makeCubeScramble():string[]{
   const faces:CubeFace[]=["U","D","F","B","R","L"];
   const moves:string[]=[];
-  let previousAxis:CubeAxis|null=null;
-  while(moves.length<20){
+  let previousFace:CubeFace|null=null;
+  while(moves.length<40){
     const face=faces[Math.floor(Math.random()*faces.length)];
-    const axis=faceAxis[face];
-    if(axis===previousAxis)continue;
-    previousAxis=axis;
+    if(face===previousFace)continue;
+    previousFace=face;
     moves.push(face+(Math.random()<.34?"'":Math.random()<.25?"2":""));
   }
   return moves;
@@ -120,8 +119,8 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{
         setPieces(current=>applyCubeMove(current,move));
         setActiveMove(null);
         cursor++;
-        timer=window.setTimeout(playNext,42);
-      },220);
+        timer=window.setTimeout(playNext,24);
+      },170);
     };
     playNext();
     return()=>{

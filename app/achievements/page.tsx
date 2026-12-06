@@ -194,7 +194,8 @@ export default function AchievementsPage() {
   const [inspectionAutoPenalty,setInspectionAutoPenalty]=useState(true);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const [note,setNote]=useState("");
+  const [lastSavedSolve,setLastSavedSolve]=useState<Solve|null>(null);
+  const [penaltyBusy,setPenaltyBusy]=useState(false);
   const saveLockRef=useRef(false);
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
@@ -293,23 +294,23 @@ export default function AchievementsPage() {
 
   function resetTimer(){
     setTimerMode("ready");setStartedAt(null);setInspectionStartedAt(null);
-    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");setNote("");
+    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");
   }
   function startInspection(){
-    const pendingPenalty=penalty;
-    const pendingNote=note;
+    setLastSavedSolve(null);
     resetTimer();
-    setPenalty(pendingPenalty);setNote(pendingNote);
     setTimerMode("inspection");setInspectionStartedAt(Date.now());
   }
   function startSolving(){
-    let nextPenalty:Penalty=penalty;
+    let nextPenalty:Penalty="none";
     if(timerMode==="inspection"&&inspectionStartedAt!==null&&inspectionAutoPenalty){
       const duration=Date.now()-inspectionStartedAt;
       nextPenalty=duration>=17000?"dnf":duration>=15000?"plus2":"none";
-      setPenalty(nextPenalty);
       setInspectionElapsedMs(duration);
     }
+    setPenalty(nextPenalty);
+    setInspectionStartedAt(null);
+    setLastSavedSolve(null);
     setTimerMode("running");setStartedAt(Date.now());
   }
   function stopSolving(){
@@ -333,7 +334,7 @@ export default function AchievementsPage() {
     saveLockRef.current=true;setBusy(true);setError("");setNotice("");
     try{
       const {data:savedResult,error:insertError}=await supabase.rpc("save_solve",{
-        p_time_ms:Math.round(timeMs),p_penalty:solvePenalty,p_note:note.trim(),
+        p_time_ms:Math.round(timeMs),p_penalty:solvePenalty,p_note:"",
         p_scramble:scramble,p_puzzle_type:puzzleType,
       });
       const savedSolve=(Array.isArray(savedResult)?savedResult[0]:savedResult) as Solve|null;
@@ -342,9 +343,8 @@ export default function AchievementsPage() {
       }else if(!savedSolve?.id){
         setError("Máy chủ chưa trả về mã lượt giải. Kết quả vẫn được giữ trên màn hình để thử lưu lại.");
       }else{
-        setNotice("Đã tự động lưu lượt "+puzzleLabel(puzzleType)+". Kết quả đã được thêm vào lịch sử cá nhân.");
-        setSelectedSolve(savedSolve as SolveDetail);
-        setTab("overview");
+        setLastSavedSolve(savedSolve);
+        setNotice("Đã tự động ghi nhận lượt "+puzzleLabel(puzzleType)+". Chọn OK, +2 hoặc DNF bên dưới để áp dụng cho chính lượt vừa giải.");
         setHistoryType(puzzleType);
         await loadData(userId,roleIds);
         resetTimer();setScramble(makeScramble(puzzleType));
@@ -355,6 +355,28 @@ export default function AchievementsPage() {
       setBusy(false);
       saveLockRef.current=false;
     }
+  }
+
+  async function updateLastSolvePenalty(nextPenalty:Penalty){
+    if(!lastSavedSolve||penaltyBusy||lastSavedSolve.penalty===nextPenalty)return;
+    setPenaltyBusy(true);setError("");
+    const {data:updated,error:updateError}=await supabase.rpc("update_solve_penalty",{
+      p_solve_id:lastSavedSolve.id,
+      p_penalty:nextPenalty,
+    });
+    if(updateError){
+      setError("Không cập nhật được mức phạt: "+updateError.message);
+    }else if(updated!==true){
+      setError("Không tìm thấy lượt giải vừa ghi nhận để cập nhật mức phạt.");
+    }else{
+      const revisedSolve={...lastSavedSolve,penalty:nextPenalty};
+      setLastSavedSolve(revisedSolve);
+      setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
+      setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
+      const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
+      if(!boardError)setRanking((board??[]) as Ranking[]);
+    }
+    setPenaltyBusy(false);
   }
 
   async function loadFullHistory(){
@@ -404,23 +426,22 @@ export default function AchievementsPage() {
       const target=event.target;
       if(target instanceof HTMLElement){
         if(target.closest("input,textarea,select,[contenteditable='true']"))return;
-        if(target.closest(".achievement-tabs,.history-puzzle-tabs,.solve-detail-modal,.timer-settings,.timer-panel-head"))return;
-        if(target.closest("button")&&!target.closest(".timer-controls,.penalty-selector"))return;
+        if(target.closest(".timer-last-solve-actions,.timer-settings,.achievement-tabs,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head"))return;
       }
-      if(timerMode==="ready"){
+      if(!allowed||!userId||loading||busy||penaltyBusy)return;
+      if(timerMode==="ready"||timerMode==="inspection"){
         event.preventDefault();
-        if(inspectionEnabled)startInspection();else startSolving();
-      }else if(timerMode==="inspection"){
-        event.preventDefault();
+        event.stopPropagation();
         startSolving();
       }else if(timerMode==="running"){
         event.preventDefault();
+        event.stopPropagation();
         stopSolving();
       }
     };
-    window.addEventListener("keydown",handleTimerShortcut);
-    return()=>window.removeEventListener("keydown",handleTimerShortcut);
-  },[timerMode,inspectionEnabled,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
+    window.addEventListener("keydown",handleTimerShortcut,true);
+    return()=>window.removeEventListener("keydown",handleTimerShortcut,true);
+  },[allowed,userId,loading,busy,penaltyBusy,timerMode,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
   return (
     <main className="section-page achievements-page">
       <div className="section-shell">
@@ -449,14 +470,7 @@ export default function AchievementsPage() {
               <span className="puzzle-type-note">{puzzleType==="3x3"?"Được tính vào biểu đồ và bảng xếp hạng 3×3":"Được lưu riêng, không tính vào bảng xếp hạng 3×3"}</span>
             </div>
             <div className="scramble-box"><small>{puzzleLabel(puzzleType).toUpperCase()} · SCRAMBLE</small><p>{scramble}</p></div>
-            {timerMode==="ready"&&<div className="timer-next-solve-panel">
-              <div><small>ÁP DỤNG CHO LƯỢT KẾ TIẾP</small><div className="penalty-selector" aria-label="Áp dụng phạt cho lượt kế tiếp">
-                <button type="button" className={penalty==="none"?"selected":""} onClick={()=>setPenalty("none")}>OK</button>
-                <button type="button" className={penalty==="plus2"?"selected":""} onClick={()=>setPenalty("plus2")}>+2 giây</button>
-                <button type="button" className={penalty==="dnf"?"selected":""} onClick={()=>setPenalty("dnf")}>DNF</button>
-              </div></div>
-              <input value={note} onChange={event=>setNote(event.target.value)} maxLength={240} placeholder="Ghi chú cho lượt giải tiếp theo (không bắt buộc)"/>
-            </div>}
+
             {timerMode==="inspection"?
               <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
                 <small>INSPECTION · 15 GIÂY</small>
@@ -493,6 +507,21 @@ export default function AchievementsPage() {
             {timerMode==="stopped"&&!busy&&error&&<div className="save-solve-panel">
               <span>Chưa lưu được kết quả. Thời gian vẫn đang được giữ lại.</span>
               <button className="primary" onClick={()=>void saveSolve(elapsedMs,penalty)}><RefreshCw size={16}/> Thử lưu lại</button>
+            </div>}
+            {lastSavedSolve&&timerMode!=="running"&&timerMode!=="inspection"&&<div className="timer-last-solve">
+              <div className="timer-last-solve-result">
+                <small>LƯỢT VỪA GHI NHẬN · {puzzleLabel(lastSavedSolve.puzzle_type).toUpperCase()}</small>
+                <strong>{lastSavedSolve.penalty==="dnf"?"DNF":formatTime(effectiveTime(lastSavedSolve))}</strong>
+                <span>{new Date(lastSavedSolve.solved_at).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · Đã lưu tự động</span>
+              </div>
+              <div className="timer-last-solve-actions">
+                <span>Áp dụng cho lượt vừa giải</span>
+                <div className="penalty-selector" aria-label="Điều chỉnh kết quả lượt vừa giải">
+                  <button type="button" className={lastSavedSolve.penalty==="none"?"selected":""} onClick={()=>void updateLastSolvePenalty("none")} disabled={penaltyBusy}>OK</button>
+                  <button type="button" className={lastSavedSolve.penalty==="plus2"?"selected":""} onClick={()=>void updateLastSolvePenalty("plus2")} disabled={penaltyBusy}>+2</button>
+                  <button type="button" className={lastSavedSolve.penalty==="dnf"?"selected":""} onClick={()=>void updateLastSolvePenalty("dnf")} disabled={penaltyBusy}>DNF</button>
+                </div>
+              </div>
             </div>}
           </section>
 
