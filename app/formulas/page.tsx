@@ -1,7 +1,5 @@
-"use client";
-
-import { ClubWorkspacePage } from "../../components/club-workspace";
+import { redirect } from "next/navigation";
 
 export default function FormulasPage() {
-  return <ClubWorkspacePage initialTab="formulas" />;
+  redirect("/guide");
 }
