@@ -222,7 +222,7 @@ export default function AchievementsPage() {
     return {solve,index,x,y,value};
   });
   const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
-  const sortedRanking=[...ranking].sort((a,b)=>(a.average_solve_ms??Infinity)-(b.average_solve_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
+  const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.best_ao5_ms??Infinity)-(b.best_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
   const allMembers=useMemo(()=>{
     const grouped=new Map<string,{profileId:string;memberName:string;username:string;rows:HistoryRow[]}>();
     for(const row of allHistory){
@@ -445,8 +445,7 @@ export default function AchievementsPage() {
       if(target instanceof HTMLElement){
         if(target.closest("input,textarea,select,[contenteditable='true']"))return;
         if(target.closest(".timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,.achievement-recent-list,.achievement-table"))return;
-        const onAchievementTabs=Boolean(target.closest(".achievement-tabs"));
-        if(!onAchievementTabs&&target.closest("button,a,[role='button']"))return;
+        if(target.closest("button,a,[role='button']"))return;
       }
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
       if(timerMode==="ready"||timerMode==="inspection"){
@@ -627,9 +626,9 @@ export default function AchievementsPage() {
               })}</div>}
           </section>:
           <section className="panel achievement-ranking-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Thứ hạng sắp theo trung bình tất cả lượt 3×3 hợp lệ; màu tên và nhãn Sub được xác định theo Ao5 của 5 lượt gần nhất. Lượt +2 đã cộng phạt, DNF được xử lý theo quy tắc Ao5. Ao5/Ao12 và PB hiển thị để tham khảo.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Thứ hạng và màu Sub đều được xác định theo Ao5 của 5 lượt 3×3 gần nhất (Ao5 thấp hơn xếp trên). Lượt +2 đã cộng phạt; DNF được xử lý theo quy tắc Ao5. Trung bình tất cả lượt, Ao12 và PB chỉ hiển thị để tham khảo.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
             {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.current_ao5_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại · Xếp hạng</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.current_ao5_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
           </section>}
         </>}
       </div>
