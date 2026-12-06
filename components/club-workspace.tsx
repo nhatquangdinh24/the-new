@@ -13,7 +13,7 @@ type Attachment = { path: string; name: string; mimeType: string; size: number; 
 type Gen = { id: string; name: string; generation_number: number; is_archived: boolean };
 type SolveMethod = { id: string; name: string };
 type SolveStep = { id: string; method_id: string; name: string; sort_order: number };
-type Announcement = { id: string; author_id: string; title: string; body: string; attachments: Attachment[]; created_at: string };
+type Announcement = { id: string; author_id: string | null; title: string; body: string; attachments: Attachment[]; audience: "public" | "members"; created_at: string };
 type Comment = { id: string; announcement_id: string; author_id: string; body: string; attachments: Attachment[]; created_at: string };
 type Formula = { id: string; author_id: string; case_name: string; algorithm: string; notes: string; attachments: Attachment[]; created_at: string };
 type ChatMessage = { id: string; author_id: string; gen_id: string; department: "player" | "media"; body: string; attachments: Attachment[]; recalled_at: string | null; created_at: string; is_pinned?: boolean };
@@ -82,6 +82,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
   const [noticeFiles, setNoticeFiles] = useState<File[]>([]);
+  const [noticeAudience, setNoticeAudience] = useState<"public" | "members">("members");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentFiles, setCommentFiles] = useState<Record<string, File[]>>({});
   const [formulaTitle, setFormulaTitle] = useState("");
@@ -95,7 +96,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
 
   const isLeader = roleIds.includes("leader");
   const isApproved = profileStatus === "approved" && !roleIds.includes("unclassified");
-  const canPostAnnouncements = isLeader || roleIds.some(id => roles.some(role => role.id === id && role.department === "media"));
+  const canPostAnnouncements = isApproved && (isLeader || roleIds.some(id => roles.some(role => role.id === id && role.department === "media")));
   const canManageFormulas = isLeader || roleIds.includes("solving-guide") || roleIds.includes("head-solving-guide");
   const canManageAllFormulas = isLeader || roleIds.includes("head-solving-guide");
   const sectionTitle = tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat";
@@ -165,27 +166,23 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [supabase, loadIdentity]);
 
-  const refreshWorkspace = useCallback(async () => {
-    if (!userId || !isApproved) return;
-    setDataLoading(true); setError("");
-    const [noticeResult, methodResult, stepResult] = await Promise.all([
-      supabase.from("announcements").select("id,author_id,title,body,attachments,created_at").order("created_at", { ascending: false }).limit(50),
-      supabase.from("solve_methods").select("id,name").order("sort_order", { ascending: true }),
-      supabase.from("solve_steps").select("id,method_id,name,sort_order").order("sort_order", { ascending: true }),
-    ]);
-    if (noticeResult.error) setError(noticeResult.error.message);
-    if (methodResult.error) setError(methodResult.error.message);
-    if (stepResult.error) setError(stepResult.error.message);
-    const noticeRows = await Promise.all((noticeResult.data ?? []).map(async row => ({
+  const loadAnnouncements = useCallback(async () => {
+    const { data, error: noticeError } = await supabase.from("announcements")
+      .select("id,author_id,title,body,attachments,audience,created_at")
+      .order("created_at", { ascending: false }).limit(50);
+    if (noticeError) {
+      setError(noticeError.message);
+      setAnnouncements([]);
+      setComments([]);
+      return;
+    }
+
+    const noticeRows = await Promise.all((data ?? []).map(async row => ({
       ...row, attachments: await signAttachments(row.attachments),
     }))) as Announcement[];
     setAnnouncements(noticeRows);
-    setMethods((methodResult.data ?? []) as SolveMethod[]);
-    const stepRows = (stepResult.data ?? []) as SolveStep[];
-    setSteps(stepRows);
-    setSelectedStepId(current => current || stepRows[0]?.id || "");
 
-    if (noticeRows.length) {
+    if (userId && isApproved && noticeRows.length) {
       const { data: commentRows, error: commentError } = await supabase.from("announcement_comments")
         .select("id,announcement_id,author_id,body,attachments,created_at")
         .in("announcement_id", noticeRows.map(row => row.id))
@@ -195,7 +192,41 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
         ...row, attachments: await signAttachments(row.attachments),
       }))) as Comment[];
       setComments(signedComments);
-    } else setComments([]);
+
+      const authorIds = Array.from(new Set([
+        ...noticeRows.map(row => row.author_id),
+        ...signedComments.map(row => row.author_id),
+      ].filter((id): id is string => Boolean(id))));
+      if (authorIds.length) {
+        const { data: profiles, error: profilesError } = await supabase.from("profiles")
+          .select("id,display_name,username").in("id", authorIds);
+        if (profilesError) setError(profilesError.message);
+        setMemberNames(current => ({
+          ...current,
+          ...Object.fromEntries((profiles ?? []).map(profile => [
+            profile.id, profile.display_name?.trim() || profile.username,
+          ])),
+        }));
+      }
+    } else {
+      setComments([]);
+      if (!isApproved) setMemberNames({});
+    }
+  }, [supabase, userId, isApproved, signAttachments]);
+
+  const refreshWorkspace = useCallback(async () => {
+    if (!userId || !isApproved) return;
+    setDataLoading(true); setError("");
+    const [methodResult, stepResult] = await Promise.all([
+      supabase.from("solve_methods").select("id,name").order("sort_order", { ascending: true }),
+      supabase.from("solve_steps").select("id,method_id,name,sort_order").order("sort_order", { ascending: true }),
+    ]);
+    if (methodResult.error) setError(methodResult.error.message);
+    if (stepResult.error) setError(stepResult.error.message);
+    setMethods((methodResult.data ?? []) as SolveMethod[]);
+    const stepRows = (stepResult.data ?? []) as SolveStep[];
+    setSteps(stepRows);
+    setSelectedStepId(current => current || stepRows[0]?.id || "");
 
     const { data: genRows, error: genError } = await supabase.from("gens")
       .select("id,name,generation_number,is_archived").eq("is_archived", false).order("generation_number", { ascending: true });
@@ -211,8 +242,10 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     setGens(visibleGens);
     setSelectedGenId(current => visibleGens.some(gen => gen.id === current) ? current : (visibleGens[0]?.id ?? ""));
     setDataLoading(false);
-  }, [supabase, userId, isApproved, isLeader, signAttachments]);
+  }, [supabase, userId, isApproved, isLeader]);
 
+
+  useEffect(() => { if (tab === "announcements") void loadAnnouncements(); }, [tab, loadAnnouncements]);
   useEffect(() => { if (userId && isApproved) void refreshWorkspace(); }, [userId, isApproved, refreshWorkspace]);
 
   const loadFormulas = useCallback(async () => {
@@ -310,12 +343,12 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     try {
       const attachments = await uploadFiles(noticeFiles);
       const { error: insertError } = await supabase.from("announcements").insert({
-        author_id: userId, title: noticeTitle.trim(), body: noticeBody.trim(), attachments,
+        author_id: userId, title: noticeTitle.trim(), body: noticeBody.trim(), attachments, audience: noticeAudience,
       });
       if (insertError) throw insertError;
-      setNoticeTitle(""); setNoticeBody(""); setNoticeFiles([]);
-      setSuccess("Thông báo đã được đăng.");
-      await refreshWorkspace();
+      setNoticeTitle(""); setNoticeBody(""); setNoticeFiles([]); setNoticeAudience("members");
+      setSuccess(noticeAudience === "public" ? "Thông báo công khai đã được đăng." : "Thông báo dành cho thành viên CLB đã được đăng.");
+      await loadAnnouncements();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể đăng thông báo.");
     }
@@ -332,7 +365,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
       const paths = item.attachments.map(file => file.path).filter(path => !path.startsWith("http"));
       if (paths.length) await supabase.storage.from("club-media").remove(paths);
       setSuccess("Đã xóa thông báo.");
-      await refreshWorkspace();
+      await loadAnnouncements();
     }
     setBusy(false);
   }
@@ -351,7 +384,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
       if (insertError) throw insertError;
       setCommentDrafts(current => ({ ...current, [announcementId]: "" }));
       setCommentFiles(current => ({ ...current, [announcementId]: [] }));
-      await refreshWorkspace();
+      await loadAnnouncements();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể gửi bình luận.");
     }
@@ -436,14 +469,14 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   }
 
   if (authLoading) return <main className="club-page"><section className="club-shell club-loading"><LoaderCircle className="auth-spin"/> Đang kiểm tra phiên đăng nhập...</section></main>;
-  if (!userId) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Bạn cần đăng nhập để truy cập khu vực này.</p><Link className="primary auth-action" href="/login">Đăng nhập</Link></section></main>;
-  if (!isApproved) return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Tài khoản của bạn đang ở trạng thái {profileStatus || "chờ duyệt"} hoặc vẫn mang thẻ Chưa phân loại. Vui lòng chờ Leader phê duyệt và phân thẻ chức vụ.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section></main>;
+  if (!userId && tab !== "announcements") return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Bạn cần đăng nhập để truy cập khu vực này.</p><Link className="primary auth-action" href="/login">Đăng nhập</Link></section></main>;
+  if (!isApproved && tab !== "announcements") return <main className="club-page"><section className="club-shell panel club-empty"><ShieldCheck size={38}/><h1>{sectionTitle}</h1><p>Tài khoản của bạn đang ở trạng thái {profileStatus || "chờ duyệt"} hoặc vẫn mang thẻ Chưa phân loại. Vui lòng chờ Leader phê duyệt và phân thẻ chức vụ.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section></main>;
 
   return (
     <main className="club-page">
       <div className="club-shell">
         <header className="club-header">
-          <div><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1><p>Xin chào {displayName} · @{username}</p></div>
+          <div><span className="leadership-kicker">THE SCRAMBLED · CLUB</span><h1>{tab === "announcements" ? "Thông báo CLB" : tab === "formulas" ? "Kho công thức" : "Nhóm chat"}</h1>{userId ? <p>Xin chào {displayName} · @{username}</p> : <p>Thông tin và hoạt động của cộng đồng The Scrambled.</p>}</div>
         </header>
         {error && <div className="auth-error"><CircleAlert size={18}/>{error}</div>}
         {success && <div className="auth-success"><CheckCircle2 size={18}/>{success}</div>}
@@ -454,23 +487,32 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
             <div className="club-form-heading"><Crown size={19}/><strong>Đăng thông báo</strong></div>
             <label>Tiêu đề<input value={noticeTitle} onChange={event => setNoticeTitle(event.target.value)} required maxLength={160} placeholder="Tiêu đề thông báo..."/></label>
             <label>Nội dung<textarea value={noticeBody} onChange={event => setNoticeBody(event.target.value)} rows={5} placeholder="Nhập nội dung..."/></label>
+            <div className="announcement-audience-picker">
+              <strong>Phạm vi hiển thị</strong>
+              <div>
+                <button type="button" className={noticeAudience === "public" ? "primary" : "secondary"} onClick={() => setNoticeAudience("public")} disabled={busy}>Đăng cho mọi người xem</button>
+                <button type="button" className={noticeAudience === "members" ? "primary" : "secondary"} onClick={() => setNoticeAudience("members")} disabled={busy}>Đăng cho thành viên CLB xem</button>
+              </div>
+              <small>{noticeAudience === "public" ? "Bài đăng sẽ hiển thị cả với khách chưa tạo tài khoản hoặc chưa được cấp thẻ chức năng." : "Bài đăng chỉ hiển thị với thành viên CLB đã được duyệt."}</small>
+            </div>
             <label className="club-file-label"><Paperclip size={16}/> Đính kèm hình ảnh / tệp<input type="file" multiple onChange={event => setNoticeFiles(Array.from(event.target.files ?? []))}/><small>{noticeFiles.length ? noticeFiles.map(file => file.name).join(", ") : "Ảnh, PDF, Word, Excel, PowerPoint, ZIP, âm thanh hoặc video · tối đa 50 MB/tệp"}</small></label>
             <button className="primary" type="submit" disabled={busy || !noticeTitle.trim() || (!noticeBody.trim() && noticeFiles.length===0)}>{busy ? <LoaderCircle className="auth-spin" size={17}/> : <Send size={17}/>} Đăng thông báo</button>
           </form>}
           <div className="club-feed">
             {announcements.length===0 ? <div className="club-empty panel"><Bell size={28}/><h3>Chưa có thông báo</h3><p>{canPostAnnouncements ? "Bạn có thể tạo thông báo đầu tiên ở khung phía trên." : "Thông báo của CLB sẽ xuất hiện tại đây."}</p></div> :
               announcements.map(item => <article className="club-post panel" key={item.id}>
-                <div className="club-post-meta"><span>{item.author_id===userId ? displayName : memberNames[item.author_id] || "Thành viên CLB"}</span><time>{formatDate(item.created_at)}</time></div>
+                <div className="club-post-meta"><span>{item.author_id === userId ? displayName : (item.author_id ? memberNames[item.author_id] : null) || "The Scrambled · CLB Rubik NTH"}</span><time>{formatDate(item.created_at)}</time></div>
+                <span className={"announcement-audience-badge " + (item.audience === "public" ? "public" : "members")}>{item.audience === "public" ? "Công khai · Mọi người" : "Thành viên CLB"}</span>
                 <h3>{item.title}</h3>{item.body && <p>{item.body}</p>}<AttachmentList items={item.attachments}/>
                 {canPostAnnouncements && <button className="club-delete" onClick={() => void deleteAnnouncement(item)} disabled={busy}><Trash2 size={15}/> Xóa thông báo</button>}
-                <div className="club-comments"><strong>Thảo luận ({comments.filter(comment=>comment.announcement_id===item.id).length})</strong>
-                  {comments.filter(comment=>comment.announcement_id===item.id).map(comment=><div className="club-comment" key={comment.id}><div className="club-post-meta"><span>{comment.author_id===userId ? "Bạn" : memberNames[comment.author_id] || "Thành viên"}</span><time>{formatDate(comment.created_at)}</time></div>{comment.body && <p>{comment.body}</p>}<AttachmentList items={comment.attachments}/></div>)}
+                {isApproved ? <div className="club-comments"><strong>Thảo luận ({comments.filter(comment=>comment.announcement_id===item.id).length})</strong>
+                  {comments.filter(comment=>comment.announcement_id===item.id).map(comment=><div className="club-comment" key={comment.id}><div className="club-post-meta"><span>{comment.author_id===userId ? "Bạn" : (comment.author_id ? memberNames[comment.author_id] : null) || "Thành viên"}</span><time>{formatDate(comment.created_at)}</time></div>{comment.body && <p>{comment.body}</p>}<AttachmentList items={comment.attachments}/></div>)}
                   <form className="club-comment-form" onSubmit={event=>void submitComment(event,item.id)}>
                     <textarea rows={2} value={commentDrafts[item.id]??""} onChange={event=>setCommentDrafts(current=>({...current,[item.id]:event.target.value}))} placeholder="Đặt câu hỏi hoặc gửi ý kiến..."/>
                     <label className="club-file-label compact"><Paperclip size={15}/> Đính kèm<input type="file" multiple onChange={event=>setCommentFiles(current=>({...current,[item.id]:Array.from(event.target.files??[])}))}/></label>
                     <button className="secondary" type="submit" disabled={busy || (!(commentDrafts[item.id]??"").trim() && !(commentFiles[item.id]?.length))}><Send size={15}/> Gửi</button>
                   </form>
-                </div>
+                </div> : <p className="announcement-comment-note">{userId ? "Bình luận sẽ mở khi tài khoản được Leader phê duyệt." : "Đăng nhập và được duyệt thành viên CLB để tham gia thảo luận."} {!userId && <Link href="/login">Đăng nhập</Link>}</p>}
               </article>)}
           </div>
         </section>}
