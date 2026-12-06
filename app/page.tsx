@@ -12,22 +12,127 @@ const methods = [
   {name:"Roux",sub:"Xây khối, ít bước xoay",level:"Nâng cao",steps:["First Block","Second Block","CMLL","LSE"]},
   {name:"ZZ",sub:"Định hướng cạnh trước",level:"Nâng cao",steps:["EOLine","F2L","Last Layer"]},
 ];
-const cubeFaces = ["top", "front", "right", "back", "left", "bottom"];
-// Theo đúng góc nhìn của mẫu: mặt trên trắng, mặt trước xanh dương, mặt phải cam.
-const solvedColors = ["#f8fafc", "#2563eb", "#f97316", "#16a34a", "#dc2626", "#facc15"];
-function makeSolvedCube(){ return solvedColors.map(color=>Array(9).fill(color)); }
-function makeScrambledCube(){
-  // Giữ màu tâm cố định như một khối 3x3 thật; xáo trộn các sticker còn lại.
-  return solvedColors.map((center)=>{
-    const stickers = Array.from({length:8},()=>solvedColors[Math.floor(Math.random()*solvedColors.length)]);
-    stickers.splice(4,0,center);
-    return stickers;
+type CubeFace = "U" | "D" | "F" | "B" | "R" | "L";
+type CubeAxis = "x" | "y" | "z";
+type Cubie = { id:string; x:number; y:number; z:number; stickers:Partial<Record<CubeFace,string>> };
+type CubeSequence = { id:number; moves:string[] };
+const solvedFaceColors:Record<CubeFace,string> = {
+  U:"#f8fafc", D:"#facc15", F:"#2563eb", B:"#16a34a", R:"#f97316", L:"#dc2626"
+};
+const facePlanes:{key:CubeFace;className:string}[] = [
+  {key:"F",className:"cubelet-face-front"},
+  {key:"B",className:"cubelet-face-back"},
+  {key:"R",className:"cubelet-face-right"},
+  {key:"L",className:"cubelet-face-left"},
+  {key:"U",className:"cubelet-face-up"},
+  {key:"D",className:"cubelet-face-down"}
+];
+const faceNormals:Record<CubeFace,{x:number;y:number;z:number}> = {
+  U:{x:0,y:1,z:0}, D:{x:0,y:-1,z:0}, F:{x:0,y:0,z:1},
+  B:{x:0,y:0,z:-1}, R:{x:1,y:0,z:0}, L:{x:-1,y:0,z:0}
+};
+const faceForNormal:Record<string,CubeFace> = {
+  "0,1,0":"U", "0,-1,0":"D", "0,0,1":"F", "0,0,-1":"B", "1,0,0":"R", "-1,0,0":"L"
+};
+const faceAxis:Record<CubeFace,CubeAxis> = {U:"y",D:"y",F:"z",B:"z",R:"x",L:"x"};
+const faceLayer:Record<CubeFace,number> = {U:1,D:-1,F:1,B:-1,R:1,L:-1};
+const clockwiseQuarterTurn:Record<CubeFace,number> = {U:-1,D:1,F:-1,B:1,R:-1,L:1};
+
+function createSolvedCubies():Cubie[] {
+  const pieces:Cubie[]=[];
+  for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+    const stickers:Partial<Record<CubeFace,string>>={};
+    if(y===1)stickers.U=solvedFaceColors.U;
+    if(y===-1)stickers.D=solvedFaceColors.D;
+    if(z===1)stickers.F=solvedFaceColors.F;
+    if(z===-1)stickers.B=solvedFaceColors.B;
+    if(x===1)stickers.R=solvedFaceColors.R;
+    if(x===-1)stickers.L=solvedFaceColors.L;
+    pieces.push({id:x+","+y+","+z,x,y,z,stickers});
+  }
+  return pieces;
+}
+function rotateVector(vector:{x:number;y:number;z:number},axis:CubeAxis,quarterTurns:number){
+  let next={...vector};
+  const turns=((quarterTurns%4)+4)%4;
+  for(let i=0;i<turns;i++){
+    if(axis==="x")next={x:next.x,y:-next.z,z:next.y};
+    else if(axis==="y")next={x:next.z,y:next.y,z:-next.x};
+    else next={x:-next.y,y:next.x,z:next.z};
+  }
+  return next;
+}
+function describeCubeMove(move:string){
+  const face=move[0] as CubeFace;
+  const suffix=move.slice(1);
+  const amount=suffix==="2"?2:suffix==="'"?-1:1;
+  const quarterTurns=clockwiseQuarterTurn[face]*amount;
+  return {axis:faceAxis[face],layer:faceLayer[face],quarterTurns,angle:quarterTurns*90};
+}
+function applyCubeMove(pieces:Cubie[],move:string):Cubie[]{
+  const {axis,layer,quarterTurns}=describeCubeMove(move);
+  return pieces.map(piece=>{
+    if(piece[axis]!==layer)return piece;
+    const position=rotateVector({x:piece.x,y:piece.y,z:piece.z},axis,quarterTurns);
+    const stickers:Partial<Record<CubeFace,string>>={};
+    for(const [face,color] of Object.entries(piece.stickers) as [CubeFace,string][]){
+      const normal=rotateVector(faceNormals[face],axis,quarterTurns);
+      const nextFace=faceForNormal[normal.x+","+normal.y+","+normal.z];
+      if(nextFace)stickers[nextFace]=color;
+    }
+    return {...piece,...position,stickers};
   });
 }
-function Cube({scrambled,colors,rotation,onRotationChange}:{scrambled:boolean;colors:string[][];rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void}) {
+function makeCubeScramble():string[]{
+  const faces:CubeFace[]=["U","D","F","B","R","L"];
+  const moves:string[]=[];
+  let previousAxis:CubeAxis|null=null;
+  while(moves.length<20){
+    const face=faces[Math.floor(Math.random()*faces.length)];
+    const axis=faceAxis[face];
+    if(axis===previousAxis)continue;
+    previousAxis=axis;
+    moves.push(face+(Math.random()<.34?"'":Math.random()<.25?"2":""));
+  }
+  return moves;
+}
+function inverseCubeMove(move:string){
+  if(move.endsWith("2"))return move;
+  return move.endsWith("'")?move[0]:move[0]+"'";
+}
+function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void}) {
+  const [pieces,setPieces]=useState<Cubie[]>(createSolvedCubies);
+  const [activeMove,setActiveMove]=useState<string|null>(null);
   const drag=useRef<{pointerId:number;x:number;y:number;startX:number;startY:number}|null>(null);
+  useEffect(()=>{
+    if(!sequence||sequence.moves.length===0)return;
+    let cancelled=false;
+    let timer:number|undefined;
+    let cursor=0;
+    onAnimationChange(true);
+    const playNext=()=>{
+      if(cancelled)return;
+      if(cursor>=sequence.moves.length){setActiveMove(null);onAnimationChange(false);return;}
+      const move=sequence.moves[cursor];
+      setActiveMove(move);
+      timer=window.setTimeout(()=>{
+        if(cancelled)return;
+        setPieces(current=>applyCubeMove(current,move));
+        setActiveMove(null);
+        cursor++;
+        timer=window.setTimeout(playNext,42);
+      },220);
+    };
+    playNext();
+    return()=>{
+      cancelled=true;
+      if(timer!==undefined)window.clearTimeout(timer);
+      setActiveMove(null);
+      onAnimationChange(false);
+    };
+  },[sequence?.id]);
   function startDrag(event:React.PointerEvent<HTMLDivElement>){
-    if(event.button!==0)return;
+    if(event.button!==0||activeMove!==null)return;
     drag.current={pointerId:event.pointerId,x:event.clientX,y:event.clientY,startX:rotation.x,startY:rotation.y};
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -41,16 +146,51 @@ function Cube({scrambled,colors,rotation,onRotationChange}:{scrambled:boolean;co
   function stopDrag(event:React.PointerEvent<HTMLDivElement>){
     if(drag.current?.pointerId===event.pointerId)drag.current=null;
   }
-  return <div className={`cube-stage ${scrambled?"scrambled":""}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} aria-label="Khối Rubik 3D, kéo để xoay xem các mặt">
-    <div className="cube" style={{transform:`rotateX(${rotation.x}deg) rotateY(${rotation.y}deg)`}}>
-      {cubeFaces.map((face,index)=><div className={`face ${face}`} key={face}>{colors[index].map((color,i)=><i className={index===0&&i===4?"club-cube-sticker":""} key={i} style={{"--sticker":color} as React.CSSProperties}>{index===0&&i===4?<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>:null}</i>)}</div>)}
+  const descriptor=activeMove?describeCubeMove(activeMove):null;
+  const renderAxis:CubeAxis=descriptor?.axis??"z";
+  return <div className="cube-stage" onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={stopDrag} onPointerCancel={stopDrag} aria-label="Khối Rubik 3D gồm 27 viên, kéo để xoay xem các mặt">
+    <div className="cube-display" style={{transform:"rotateX("+rotation.x+"deg) rotateY("+rotation.y+"deg)"}}>
+      <div className="cube-model">
+        {([-1,0,1] as const).map(layer=>{
+          const turning=descriptor?.layer===layer;
+          const offset=layer*58;
+          const cssAngle=turning?(descriptor!.axis==="y"?descriptor!.angle:-descriptor!.angle):0;
+          const layerStyle={
+            "--offset-x":renderAxis==="x"?offset+"px":"0px",
+            "--offset-y":renderAxis==="y"?-offset+"px":"0px",
+            "--offset-z":renderAxis==="z"?offset+"px":"0px",
+            "--turn-angle":cssAngle+"deg",
+            animation:turning?"cube-layer-turn-"+renderAxis+" 220ms cubic-bezier(.2,.72,.25,1) both":"none"
+          } as React.CSSProperties;
+          return <div className="cube-layer" key={renderAxis+"-"+layer} style={layerStyle}>
+            {pieces.filter(piece=>piece[renderAxis]===layer).map(piece=>{
+              const localX=renderAxis==="x"?0:piece.x;
+              const localY=renderAxis==="y"?0:-piece.y;
+              const localZ=renderAxis==="z"?0:piece.z;
+              const logo=piece.x===0&&piece.y===1&&piece.z===0;
+              return <div className="cubelet" key={piece.id} style={{transform:"translate3d("+localX*58+"px,"+localY*58+"px,"+localZ*58+"px)"}}>
+                {facePlanes.map(plane=>{
+                  const color=piece.stickers[plane.key];
+                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(logo&&plane.key==="U"?" cubelet-face-logo":"")} style={{"--sticker-color":color??"#111720"} as React.CSSProperties}>
+                    {logo&&plane.key==="U"&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
+                  </div>;
+                })}
+              </div>;
+            })}
+          </div>;
+        })}
+      </div>
     </div>
   </div>;
 }
+
 type FormulaPost = {method:string;step:string;title:string;algorithm:string;note?:string};
 export default function Home(){
-  const [scrambled,setScrambled]=useState(false);
-  const [cubeColors,setCubeColors]=useState<string[][]>(makeSolvedCube);
+  const [cubeIsScrambled,setCubeIsScrambled]=useState(false);
+  const [cubeSequence,setCubeSequence]=useState<CubeSequence|null>(null);
+  const [cubeBusy,setCubeBusy]=useState(false);
+  const [lastCubeScramble,setLastCubeScramble]=useState<string[]>([]);
+  const cubeSequenceId=useRef(0);
   const [cubeRotation,setCubeRotation]=useState({x:-25,y:-38});
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
   const page="Trang chủ";
@@ -73,6 +213,18 @@ export default function Home(){
     void loadFormulas();
     return ()=>{active=false;};
   },[selectedStep]);
+  function scrambleHomepageCube(){
+    const moves=makeCubeScramble();
+    setLastCubeScramble(moves);
+    setCubeIsScrambled(true);
+    setCubeSequence({id:++cubeSequenceId.current,moves});
+  }
+  function restoreHomepageCube(){
+    if(lastCubeScramble.length===0)return;
+    setCubeIsScrambled(false);
+    setCubeSequence({id:++cubeSequenceId.current,moves:lastCubeScramble.slice().reverse().map(inverseCubeMove)});
+    setLastCubeScramble([]);
+  }
   return <main>
     {page==="Trang chủ" ? <>
       <section className="hero">
@@ -80,7 +232,7 @@ export default function Home(){
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
         <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>router.push("/guide")}>Học cách giải</button></div>
-        <Cube scrambled={scrambled} colors={cubeColors} rotation={cubeRotation} onRotationChange={setCubeRotation}/>
+        <Cube rotation={cubeRotation} onRotationChange={setCubeRotation} sequence={cubeSequence} onAnimationChange={setCubeBusy}/>
         <div className="cube-controls">
           <span className="cube-drag-hint">Kéo khối Rubik để xoay tự do · hoặc dùng nút điều hướng</span>
           <div className="cube-rotate-controls">
@@ -90,10 +242,10 @@ export default function Home(){
             <button className="secondary cube-rotate-button" aria-label="Xoay sang phải" onClick={()=>setCubeRotation(value=>({...value,y:value.y+90}))}><ArrowRight size={17}/></button>
             <button className="secondary cube-rotate-button" aria-label="Góc nhìn ban đầu" onClick={()=>setCubeRotation({x:-25,y:-38})}><RotateCcw size={16}/></button>
           </div>
-          <button className="secondary scramble" onClick={()=>{const next=!scrambled;setScrambled(next);setCubeColors(next?makeScrambledCube():makeSolvedCube());}}>{scrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {scrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button>
+          <button className="secondary scramble" disabled={cubeBusy} onClick={cubeIsScrambled?restoreHomepageCube:scrambleHomepageCube}>{cubeIsScrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {cubeIsScrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button>
         </div>
       </section>
-      <section className="legend"><b>MÀU SUB TRÊN BẢNG XẾP HẠNG 3×3</b><div>{[["30s+","#f4f5f7"],["Sub 30","#e6d34f"],["Sub 25","#f39a32"],["Sub 20","#69c77b"],["Sub 15","#79a5ff"],["Sub 10","#ef476f"]].map(x=><span key={x[0]} style={{color:x[1]}}>●　{x[0]}</span>)}</div></section>
+      <section className="legend"><b>MÀU SUB TRÊN BẢNG XẾP HẠNG 3×3</b><div>{[["30s+","#f4f5f7"],["Sub 30","#e6d34f"],["Sub 25","#f39a32"],["Sub 20","#69c77b"],["Sub 15","#79a5ff"],["Sub 10","#ef476f"]].map(x=><span key={x[0]} style={{color:x[1]}}>●　{x[0]}</span>)}</div><small>Mốc Sub được tính theo thời gian trung bình của tất cả lượt giải 3×3 hợp lệ từ đầu; kết quả +2 đã cộng phạt, DNF không tính vào phép trung bình.</small></section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
         {[["Hướng dẫn giải","LBL, CFOP, Roux, ZZ – từng bước nhỏ, kèm công thức và kinh nghiệm từ ban chuyên môn.",BookOpen,"/guide"],["Thành tích & BXH","Đồng hồ luyện tập, lịch sử giải, PB, Ao5, Ao12 và xếp hạng theo mốc Sub.",Timer,"/achievements"],["Kho công thức","Các công thức theo phương pháp và từng bước giải do ban chuyên môn chia sẻ.",BookOpen,"/formulas"],["Thông báo","Tin tức, hoạt động và thông báo chính thức của CLB.",Bell,"/announcements"],["Nhóm chat","Trao đổi theo Gen và theo ban, đúng phạm vi được phân công.",MessagesSquare,"/chat"],["Cơ cấu tổ chức","Hồ sơ và hình ảnh Leader, các Head cùng ban điều hành cốt lõi.",Users,"/organization"]].map(([title,desc,Icon,target]:any)=><button className="feature-card" key={title} onClick={()=>router.push(target)}><span className="iconbox"><Icon/></span><h3>{title} <ArrowRight/></h3><p>{desc}</p><b>Khám phá　→</b></button>)}
       </div></section>

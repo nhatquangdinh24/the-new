@@ -977,3 +977,37 @@
 @media(prefers-reduced-motion:reduce){
  .cube-stage.scrambled .face i:not(.club-cube-sticker){animation:none}
 }
+
+
+/* Physically modeled Rubik: 27 individual cubies, six faces per cubie, and real slice rotation. */
+.cube-stage{perspective:1100px;perspective-origin:50% 48%}
+.cube-display{width:174px;height:174px;position:relative;display:block;transform-style:preserve-3d;will-change:transform}
+.cube-model{position:relative;width:174px;height:174px;transform-style:preserve-3d}
+.cube-layer{position:absolute;inset:0;transform-style:preserve-3d;backface-visibility:visible;transform:translate3d(var(--offset-x,0px),var(--offset-y,0px),var(--offset-z,0px))}
+.cubelet{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;transform-style:preserve-3d;backface-visibility:visible}
+.cubelet-face{position:absolute;left:0;top:0;display:block;width:54px;height:54px;border:3px solid #080b11;border-radius:6px;background:var(--sticker-color,#111720);box-shadow:inset 0 0 0 1px #ffffff14,inset 0 4px 7px #ffffff12;backface-visibility:hidden}
+.cubelet-face-front{transform:translateZ(27px)}
+.cubelet-face-back{transform:rotateY(180deg) translateZ(27px)}
+.cubelet-face-right{transform:rotateY(90deg) translateZ(27px)}
+.cubelet-face-left{transform:rotateY(-90deg) translateZ(27px)}
+.cubelet-face-up{transform:rotateX(90deg) translateZ(27px)}
+.cubelet-face-down{transform:rotateX(-90deg) translateZ(27px)}
+.cubelet-face.sticker{box-shadow:inset 0 0 0 1px #ffffff24,inset 0 4px 7px #ffffff18,0 1px 0 #000}
+.cubelet-face-logo{display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8fafc!important}
+.cubelet-face-logo img{display:block;width:92%;height:92%;object-fit:contain;pointer-events:none}
+@keyframes cube-layer-turn-x{from{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateX(0deg)}to{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateX(var(--turn-angle))}}
+@keyframes cube-layer-turn-y{from{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateY(0deg)}to{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateY(var(--turn-angle))}}
+@keyframes cube-layer-turn-z{from{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateZ(0deg)}to{transform:translate3d(var(--offset-x),var(--offset-y),var(--offset-z)) rotateZ(var(--turn-angle))}}
+.timer-keyboard-hint{margin:2px 0 0;text-align:center;color:#9eacc1;font-size:11px}
+.save-solve-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:13px 15px;border:1px solid #76535a;border-radius:12px;background:#291d25;color:#ffd9dc;font-size:12px}
+.save-solve-panel .primary{display:inline-flex;align-items:center;gap:7px}
+.legend small{display:block;flex-basis:100%;color:#9eacc1;font-size:11px;text-align:center;line-height:1.6}
+@media(prefers-reduced-motion:reduce){
+ .cube-layer[style*="animation"]{animation-duration:1ms!important}
+}
+@media(max-width:760px){
+ .cube-display,.cube-model{width:164px;height:164px}
+ .cube-stage{min-height:290px}
+ .save-solve-panel{align-items:stretch;flex-direction:column}
+ .save-solve-panel .primary{justify-content:center}
+}

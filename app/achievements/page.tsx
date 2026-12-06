@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History, Trash2,
+  ArrowLeft, BarChart3, CheckCircle2, Clock3, Crown, History, Trash2,
   LoaderCircle, Pause, Play, RefreshCw, Settings2, Timer, Trophy,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
@@ -17,7 +17,7 @@ type Solve = {
 };
 type Ranking = {
   profile_id: string; username: string; display_name: string; gen_names: string | null;
-  solve_count: number; personal_best_ms: number | null; best_ao5_ms: number | null;
+  solve_count: number; average_solve_ms: number | null; personal_best_ms: number | null; best_ao5_ms: number | null;
   best_ao12_ms: number | null; current_ao5_ms: number | null; current_ao12_ms: number | null;
   last_solved_at: string;
 };
@@ -158,6 +158,16 @@ function speedBandClass(ms: number | null | undefined) {
   if(seconds<30)return "sub-30";
   return "sub-30-plus";
 }
+function speedBandColor(ms:number|null|undefined){
+  if(ms==null)return "#aab6c8";
+  const seconds=ms/1000;
+  if(seconds<10)return "#ef476f";
+  if(seconds<15)return "#79a5ff";
+  if(seconds<20)return "#69c77b";
+  if(seconds<25)return "#f39a32";
+  if(seconds<30)return "#e6d34f";
+  return "#f4f5f7";
+}
 function puzzleLabel(type: PuzzleType) { return puzzleTypes.find(item => item.id === type)?.label ?? type; }
 
 export default function AchievementsPage() {
@@ -182,9 +192,9 @@ export default function AchievementsPage() {
   const [penalty,setPenalty]=useState<Penalty>("none");
   const [inspectionEnabled,setInspectionEnabled]=useState(false);
   const [inspectionAutoPenalty,setInspectionAutoPenalty]=useState(true);
-  const [note,setNote]=useState("");
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
+  const saveLockRef=useRef(false);
 
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
@@ -209,7 +219,7 @@ export default function AchievementsPage() {
     return {solve,index,x,y,value};
   });
   const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
-  const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
+  const sortedRanking=[...ranking].sort((a,b)=>(a.average_solve_ms??Infinity)-(b.average_solve_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
   const displayHistory=tab==="all"&&canSeeAll?allHistory:historySolves.map(row=>({...row,memberName:"Bạn",username:""}));
   const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
   const inspectionPenalty=inspectionElapsedMs>=17000?"dnf":inspectionElapsedMs>=15000?"plus2":"none";
@@ -282,25 +292,32 @@ export default function AchievementsPage() {
 
   function resetTimer(){
     setTimerMode("ready");setStartedAt(null);setInspectionStartedAt(null);
-    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");setNote("");
+    setElapsedMs(0);setInspectionElapsedMs(0);setPenalty("none");
   }
   function startInspection(){
     resetTimer();
     setTimerMode("inspection");setInspectionStartedAt(Date.now());
   }
   function startSolving(){
+    let nextPenalty:Penalty=penalty;
     if(timerMode==="inspection"&&inspectionStartedAt!==null&&inspectionAutoPenalty){
       const duration=Date.now()-inspectionStartedAt;
-      setPenalty(duration>=17000?"dnf":duration>=15000?"plus2":"none");
+      nextPenalty=duration>=17000?"dnf":duration>=15000?"plus2":"none";
+      setPenalty(nextPenalty);
       setInspectionElapsedMs(duration);
     }else if(timerMode==="ready"||timerMode==="stopped"){
+      nextPenalty="none";
       setPenalty("none");
     }
     setTimerMode("running");setStartedAt(Date.now());
   }
   function stopSolving(){
-    if(startedAt===null)return;
-    setElapsedMs(Date.now()-startedAt);setStartedAt(null);setTimerMode("stopped");
+    if(startedAt===null||saveLockRef.current)return;
+    const finalTimeMs=Math.max(1,Date.now()-startedAt);
+    setElapsedMs(finalTimeMs);
+    setStartedAt(null);
+    setTimerMode("stopped");
+    void saveSolve(finalTimeMs,penalty);
   }
   async function savePreference(nextInspection:boolean,nextAutoPenalty:boolean){
     setInspectionEnabled(nextInspection);setInspectionAutoPenalty(nextAutoPenalty);
@@ -310,25 +327,33 @@ export default function AchievementsPage() {
     },{onConflict:"profile_id"});
     if(saveError)setError(saveError.message);
   }
-  async function saveSolve(){
-    if(!userId||timerMode!=="stopped"||elapsedMs<=0)return;
-    setBusy(true);setError("");setNotice("");
-    const {data:savedResult,error:insertError}=await supabase.rpc("save_solve",{
-      p_time_ms:Math.round(elapsedMs),p_penalty:penalty,p_note:note.trim(),
-      p_scramble:scramble,p_puzzle_type:puzzleType,
-    });
-    const savedSolve=(Array.isArray(savedResult)?savedResult[0]:savedResult) as Solve|null;
-    if(insertError)setError("Không thể lưu lượt giải: "+insertError.message);
-    else if(!savedSolve?.id)setError("Máy chủ chưa trả về mã lượt giải. Hãy tải lại lịch sử trước khi bấm lưu lần nữa để tránh tạo trùng.");
-    else{
-      setNotice("Đã lưu lượt " + puzzleLabel(puzzleType) + ". Kết quả đã được thêm vào lịch sử cá nhân.");
-      setSelectedSolve(savedSolve as SolveDetail);
-      setTab("overview");
-      setHistoryType(puzzleType);
-      resetTimer();setScramble(makeScramble(puzzleType));
-      await loadData(userId,roleIds);
+  async function saveSolve(timeMs:number,solvePenalty:Penalty){
+    if(!userId||timeMs<=0||saveLockRef.current)return;
+    saveLockRef.current=true;setBusy(true);setError("");setNotice("");
+    try{
+      const {data:savedResult,error:insertError}=await supabase.rpc("save_solve",{
+        p_time_ms:Math.round(timeMs),p_penalty:solvePenalty,p_note:"",
+        p_scramble:scramble,p_puzzle_type:puzzleType,
+      });
+      const savedSolve=(Array.isArray(savedResult)?savedResult[0]:savedResult) as Solve|null;
+      if(insertError){
+        setError("Không thể tự lưu lượt giải: "+insertError.message+" Bạn có thể bấm Thử lưu lại.");
+      }else if(!savedSolve?.id){
+        setError("Máy chủ chưa trả về mã lượt giải. Kết quả vẫn được giữ trên màn hình để thử lưu lại.");
+      }else{
+        setNotice("Đã tự động lưu lượt "+puzzleLabel(puzzleType)+". Kết quả đã được thêm vào lịch sử cá nhân.");
+        setSelectedSolve(savedSolve as SolveDetail);
+        setTab("overview");
+        setHistoryType(puzzleType);
+        await loadData(userId,roleIds);
+        resetTimer();setScramble(makeScramble(puzzleType));
+      }
+    }catch(saveError){
+      setError("Không thể tự lưu lượt giải: "+(saveError instanceof Error?saveError.message:"Lỗi kết nối")+" Bạn có thể bấm Thử lưu lại.");
+    }finally{
+      setBusy(false);
+      saveLockRef.current=false;
     }
-    setBusy(false);
   }
 
   async function loadFullHistory(){
@@ -372,6 +397,28 @@ export default function AchievementsPage() {
     setBusy(false);
   }
 
+  useEffect(()=>{
+    const handleTimerShortcut=(event:KeyboardEvent)=>{
+      if(event.key!=="Enter"||event.repeat||event.isComposing||event.altKey||event.ctrlKey||event.metaKey)return;
+      const target=event.target;
+      if(target instanceof HTMLElement){
+        if(target.closest("input,textarea,select,[contenteditable='true']"))return;
+        if(target.closest("button"))return;
+      }
+      if(timerMode==="ready"){
+        event.preventDefault();
+        if(inspectionEnabled)startInspection();else startSolving();
+      }else if(timerMode==="inspection"){
+        event.preventDefault();
+        startSolving();
+      }else if(timerMode==="running"){
+        event.preventDefault();
+        stopSolving();
+      }
+    };
+    window.addEventListener("keydown",handleTimerShortcut);
+    return()=>window.removeEventListener("keydown",handleTimerShortcut);
+  },[timerMode,inspectionEnabled,inspectionStartedAt,inspectionAutoPenalty,startedAt,penalty]);
   return (
     <main className="section-page achievements-page">
       <div className="section-shell">
@@ -379,7 +426,7 @@ export default function AchievementsPage() {
         <header className="section-heading">
           <span className="leadership-kicker">THE SCRAMBLED · PERFORMANCE</span>
           <h1>Thành tích &amp; Bảng xếp hạng</h1>
-          <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12, biểu đồ và bảng xếp hạng chỉ tính lượt 3×3.</p>
+          <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12 và bảng xếp hạng chỉ tính lượt 3×3; màu Sub dựa trên trung bình toàn bộ lượt 3×3 hợp lệ từ đầu.</p>
         </header>
         {!userId ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Đăng nhập để theo dõi thành tích</h2><p>Thành tích cá nhân và bảng xếp hạng dành cho thành viên đã được cấp quyền phù hợp.</p><Link className="primary" href="/login">Đăng nhập</Link></section> :
         !allowed ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Chưa được cấp quyền xem thành tích</h2><p>Leader cần cấp thẻ Speedcuber hoặc vai trò chuyên môn phù hợp trong mục Tài khoản.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section> :
@@ -413,7 +460,7 @@ export default function AchievementsPage() {
                 timerMode==="inspection"?
                 <button className="primary timer-main-action" onClick={startSolving}><Play size={19}/> Bắt đầu giải {inspectionAutoPenalty&&penalty==="plus2"? "(+2)":inspectionAutoPenalty&&penalty==="dnf"?"(DNF)":""}</button>:
                 timerMode==="stopped"?
-                <button className="primary timer-main-action" onClick={startSolving} disabled>Đã dừng lượt giải</button>:
+                <button className="primary timer-main-action" disabled>{busy?"Đang tự lưu kết quả...":"Đã dừng lượt giải"}</button>:
                 <button className="primary timer-main-action" onClick={()=>inspectionEnabled?startInspection():startSolving()}>
                   {inspectionEnabled?<><Clock3 size={19}/> Inspection</>:<><Play size={19}/> Bắt đầu</>}
                 </button>}
@@ -432,14 +479,10 @@ export default function AchievementsPage() {
                 <input type="checkbox" checked={inspectionAutoPenalty} disabled={!inspectionEnabled||timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(inspectionEnabled,event.target.checked)}/>
               </label>
             </details>
-            {timerMode==="stopped"&&<div className="save-solve-panel">
-              <div className="penalty-selector" aria-label="Áp dụng phạt">
-                <button className={penalty==="none"?"selected":""} onClick={()=>setPenalty("none")}>OK</button>
-                <button className={penalty==="plus2"?"selected":""} onClick={()=>setPenalty("plus2")}>+2 giây</button>
-                <button className={penalty==="dnf"?"selected":""} onClick={()=>setPenalty("dnf")}>DNF</button>
-              </div>
-              <input value={note} onChange={event=>setNote(event.target.value)} maxLength={240} placeholder="Ghi chú lượt giải (không bắt buộc)"/>
-              <button className="primary" onClick={()=>void saveSolve()} disabled={busy}><Activity size={17}/> Lưu lượt giải</button>
+            {timerMode==="ready"&&<p className="timer-keyboard-hint">Nhấn Enter để bắt đầu · Enter lần nữa để dừng và tự động lưu kết quả.</p>}
+            {timerMode==="stopped"&&!busy&&error&&<div className="save-solve-panel">
+              <span>Chưa lưu được kết quả. Thời gian vẫn đang được giữ lại.</span>
+              <button className="primary" onClick={()=>void saveSolve(elapsedMs,penalty)}><RefreshCw size={16}/> Thử lưu lại</button>
             </div>}
           </section>
 
@@ -499,9 +542,9 @@ export default function AchievementsPage() {
               <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{allHistory.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem thành tích</button></td></tr>)}</tbody></table></div>}
           </section>:
           <section className="panel achievement-ranking-panel">
-            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo Ao5 hiện tại; PB đơn và Ao12 hiển thị để đối chiếu. Màu tên và nhãn Sub được xác định theo Ao5 3×3 hiện tại.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
+            <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Xếp theo thời gian trung bình của tất cả lượt 3×3 hợp lệ từ đầu; lượt +2 đã cộng phạt, DNF không đưa vào phép tính trung bình. Ao5/Ao12 và PB hiển thị để tham khảo. Màu tên và nhãn Sub được xác định theo trung bình toàn bộ lượt.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
             {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
-              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Mốc</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
+              <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.average_solve_ms)} style={{color:speedBandColor(row.average_solve_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.average_solve_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.average_solve_ms)} style={{color:speedBandColor(row.average_solve_ms)}}>{speedBand(row.average_solve_ms)}</span></td></tr>)}</tbody></table></div>}
           </section>}
         </>}
       </div>
