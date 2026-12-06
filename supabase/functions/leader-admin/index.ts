@@ -82,10 +82,19 @@ Deno.serve(async (request: Request) => {
 
   if (targetRole) return json(403, { error: "Không thể xóa tài khoản Leader. Hãy sử dụng quy trình nhượng quyền." }, origin);
 
+  const { data: prepared, error: prepareError } = await admin.rpc("prepare_member_account_deletion", {
+    p_user_id: body.userId,
+    p_actor_id: authResult.user.id,
+  });
+  if (prepareError || prepared !== true) {
+    console.error("Leader account deletion preparation failed:", prepareError?.message ?? "Target profile not found");
+    return json(500, { error: "Không thể chuẩn bị xóa tài khoản. Tài khoản và các tệp liên quan vẫn được giữ nguyên." }, origin);
+  }
+
   const { error: deleteError } = await admin.auth.admin.deleteUser(body.userId);
   if (deleteError) {
     console.error("Leader account deletion failed:", deleteError.message);
-    return json(500, { error: "Không thể xóa tài khoản này. Vui lòng thử lại." }, origin);
+    return json(500, { error: "Không thể xóa tài khoản này. File đính kèm vẫn được giữ, hãy kiểm tra lại và thử lại." }, origin);
   }
 
   await admin.from("activity_logs").insert({
