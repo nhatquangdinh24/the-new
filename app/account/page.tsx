@@ -373,11 +373,30 @@ export default function AccountPage() {
     const { data: assignments, error: countError } = await supabase.from("profile_roles")
       .select("profile_id").eq("role_id", role.id);
     if (countError) { setError(countError.message); return; }
-    const count = assignments?.length ?? 0;
-    if (!window.confirm("Xóa thẻ “" + role.label + "”? Thẻ sẽ bị gỡ khỏi " + count + " thành viên đang được cấp. Thao tác này không thể hoàn tác.")) return;
+    const affectedIds = Array.from(new Set((assignments ?? []).map(row => row.profile_id as string)));
+    const count = affectedIds.length;
+    if (!window.confirm("Xóa thẻ “" + role.label + "”? Thẻ sẽ bị gỡ khỏi " + count + " thành viên đang được cấp. Người không còn thẻ chức vụ nào sẽ tự chuyển về Chưa phân loại và chờ duyệt. Thao tác này không thể hoàn tác.")) return;
     setBusy(true); setError(""); setNotice("");
     const { error: linksError } = await supabase.from("profile_roles").delete().eq("role_id", role.id);
     if (linksError) { setError(linksError.message); setBusy(false); return; }
+
+    for (const profileId of affectedIds) {
+      const { data: remaining, error: remainingError } = await supabase.from("profile_roles")
+        .select("role_id").eq("profile_id", profileId);
+      if (remainingError) { setError(remainingError.message); continue; }
+      if (!remaining?.length) {
+        const { error: fallbackError } = await supabase.from("profile_roles").upsert(
+          { profile_id: profileId, role_id: "unclassified", assigned_by: userId },
+          { onConflict: "profile_id,role_id" }
+        );
+        if (fallbackError) { setError(fallbackError.message); continue; }
+        const { error: statusError } = await supabase.from("profiles").update({
+          status: "pending", updated_at: new Date().toISOString(),
+        }).eq("id", profileId);
+        if (statusError) setError(statusError.message);
+      }
+    }
+
     const { error: deleteError } = await supabase.from("roles").delete().eq("id", role.id);
     if (deleteError) setError(deleteError.message);
     else {
