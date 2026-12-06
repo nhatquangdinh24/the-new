@@ -7,8 +7,20 @@ const allowedOrigins = new Set([
   "https://the-edyklck0r-nhatquangdinh24-7109.vercel.app",
 ]);
 
+function isAllowedOrigin(origin: string | null) {
+  if (!origin || allowedOrigins.has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:"
+      && url.hostname.startsWith("the-")
+      && url.hostname.endsWith("-nhatquangdinh24-7109.vercel.app");
+  } catch {
+    return false;
+  }
+}
+
 function corsHeaders(origin: string | null) {
-  const allowed = origin && allowedOrigins.has(origin) ? origin : "https://the-new-brown.vercel.app";
+  const allowed = origin && isAllowedOrigin(origin) ? origin : "https://the-new-brown.vercel.app";
   return {
     "Access-Control-Allow-Origin": allowed,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -27,13 +39,13 @@ function json(status: number, body: Record<string, unknown>, origin: string | nu
 Deno.serve(async (request: Request) => {
   const origin = request.headers.get("Origin");
   if (request.method === "OPTIONS") {
-    if (origin && !allowedOrigins.has(origin)) {
+    if (!isAllowedOrigin(origin)) {
       return new Response("Origin not allowed", { status: 403 });
     }
     return new Response("ok", { headers: corsHeaders(origin) });
   }
   if (request.method !== "POST") return json(405, { error: "Phương thức không được hỗ trợ." }, origin);
-  if (origin && !allowedOrigins.has(origin)) return json(403, { error: "Nguồn truy cập không hợp lệ." }, origin);
+  if (!isAllowedOrigin(origin)) return json(403, { error: "Nguồn truy cập không hợp lệ." }, origin);
 
   let body: { username?: string; password?: string };
   try {
