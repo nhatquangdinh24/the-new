@@ -9,7 +9,7 @@ import {
 import { createClient } from "../lib/supabase";
 
 type Tab = "announcements" | "formulas" | "chat";
-type Attachment = { path: string; name: string; mimeType: string; size: number; url?: string };
+type Attachment = { path: string; name: string; mimeType: string; size: number; url?: string; downloadUrl?: string };
 type Gen = { id: string; name: string; generation_number: number; is_archived: boolean };
 type SolveMethod = { id: string; name: string };
 type SolveStep = { id: string; method_id: string; name: string; sort_order: number };
@@ -33,7 +33,7 @@ function AttachmentList({ items }: { items: Attachment[] }) {
           <img src={item.url} alt={item.name}/>
         </a>
         <figcaption>
-          <a className="club-attachment-download" href={item.url} target="_blank" rel="noreferrer" download={item.name}>
+          <a className="club-attachment-download" href={item.downloadUrl || item.url} target="_blank" rel="noreferrer" download={item.name}>
             <File size={15}/> {item.name} · Mở / lưu ảnh ({Math.max(1, Math.round(item.size / 1024))} KB)
           </a>
         </figcaption>
@@ -41,7 +41,7 @@ function AttachmentList({ items }: { items: Attachment[] }) {
     </div>;
   }
   return <div className="club-attachments">{items.map(item => (
-    <a className="club-attachment" href={item.url || "#"} key={item.path} target="_blank" rel="noreferrer">
+    <a className="club-attachment" href={item.downloadUrl || item.url || "#"} key={item.path} target="_blank" rel="noreferrer" download={item.name}>
       {item.mimeType.startsWith("image/") && item.url
         ? <img src={item.url} alt={item.name}/>
         : item.mimeType.startsWith("video/") && item.url
@@ -108,8 +108,11 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     return Promise.all(rows.map(async item => {
       if (!item?.path) return item;
       if (item.path.startsWith("http")) return { ...item, url: item.path };
-      const { data } = await supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12);
-      return { ...item, url: data?.signedUrl ?? "" };
+      const [{ data: viewData }, { data: downloadData }] = await Promise.all([
+        supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12),
+        supabase.storage.from("club-media").createSignedUrl(item.path, 60 * 60 * 12, { download: item.name }),
+      ]);
+      return { ...item, url: viewData?.signedUrl ?? "", downloadUrl: downloadData?.signedUrl ?? viewData?.signedUrl ?? "" };
     }));
   }, [supabase]);
 
