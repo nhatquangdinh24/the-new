@@ -445,6 +445,7 @@ export default function AchievementsPage() {
       if(target instanceof HTMLElement){
         if(target.closest("input,textarea,select,[contenteditable='true']"))return;
         if(target.closest(".timer-last-solve-actions,.timer-settings,.history-puzzle-tabs,.solve-detail-modal,.timer-panel-head,.all-history-member-grid,.all-history-member-detail,.achievement-recent-list,.achievement-table"))return;
+        if(target.closest(".achievement-tabs")){event.preventDefault();event.stopPropagation();return;}
         if(target.closest("button,a,[role='button']"))return;
       }
       if(!allowed||!userId||loading||busy||penaltyBusy)return;
