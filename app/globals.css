@@ -139,7 +139,8 @@
 
 /* Signed-in home header */
 .home-account{display:flex;align-items:center;gap:9px;min-width:0;padding:7px 9px 7px 11px;border:1px solid #3b4c6a;border-radius:15px;background:#171f30}
-.home-account-icon{width:32px;height:32px;border-radius:10px;background:#263958;color:#a9c1ff;display:grid;place-items:center;flex:0 0 auto}
+.home-account-icon{width:32px;height:32px;overflow:hidden;border-radius:50%;background:#263958;color:#a9c1ff;display:grid;place-items:center;flex:0 0 32px}
+.home-account-icon img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .home-account-text{display:grid;gap:2px;min-width:0}
 .home-account-text b{font-size:12px;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .home-account-text small{font-size:10px;color:#a9b8d5;white-space:nowrap}
@@ -244,7 +245,8 @@
 .nav button{font-size:12px}
 .home-account{display:flex;align-items:center;gap:5px;flex:0 0 auto;max-width:172px;min-width:0;height:48px;padding:5px 6px 5px 7px;border:1px solid #34425b;border-radius:14px;background:#151e2c}
 .home-account-link{display:flex;align-items:center;gap:8px;min-width:0;flex:1;padding:1px 2px;color:#f2f5fc;text-decoration:none}
-.home-account-icon{width:32px;height:32px;border-radius:10px;background:#273855;color:#bfd0ff;display:grid;place-items:center;flex:0 0 32px}
+.home-account-icon{width:32px;height:32px;overflow:hidden;border-radius:50%;background:#273855;color:#bfd0ff;display:grid;place-items:center;flex:0 0 32px}
+.home-account-icon img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
 .home-account-text{display:grid;gap:1px;min-width:0}
 .home-account-text b{display:block;max-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.3}
 .home-account-text small{font-size:10px;line-height:1.2;color:#9eabc1}
@@ -286,6 +288,8 @@
 .account-avatar{position:relative;width:94px;height:94px;border-radius:26px;background:#24314a;border:1px solid #43577c;color:#b5c9ff;display:grid;place-items:center;overflow:visible;flex:0 0 94px}
 .account-avatar>img{width:100%;height:100%;border-radius:25px;object-fit:cover}
 .account-avatar-edit{position:absolute;right:-7px;bottom:-7px;width:34px;height:34px;display:grid;place-items:center;border:2px solid #151a24;border-radius:50%;background:#7195f1;color:white;cursor:pointer}
+.account-avatar-remove{position:absolute;left:-7px;bottom:-7px;width:32px;height:32px;display:grid;place-items:center;border:2px solid #151a24;border-radius:50%;background:#7d303b;color:#ffe4e6;cursor:pointer}
+.account-avatar-remove:hover{background:#a33d4c}
 .account-avatar-edit input{display:none}
 .account-profile-copy{min-width:0;display:grid;gap:8px}
 .account-profile-copy h2{font-size:25px;margin:0;overflow-wrap:anywhere}
@@ -707,17 +711,10 @@
 .hero-school{height:100px;min-height:100px;width:max-content;max-width:min(760px,calc(100vw - 36px));padding:12px 30px;gap:20px;margin:4px auto 26px;border-radius:56px}
 .hero-school img{width:68px;height:68px;flex:0 0 68px;border-radius:50%}
 .hero-school span{font-size:clamp(18px,2vw,24px);font-weight:600;white-space:nowrap;min-width:0}
-.legend{flex-direction:row;align-items:center;justify-content:center;gap:30px;padding:20px 24px;background:#151a24;border-top:1px solid #293244;border-bottom:1px solid #293244}
-.legend>b{white-space:nowrap;letter-spacing:.3px;color:#e0e6f2}
-.legend div{justify-content:center;gap:22px}
-.legend span{font-size:13px;font-weight:700;white-space:nowrap}
 @media(max-width:760px){
  .hero-school{height:auto;min-height:76px;padding:9px 15px;gap:12px;max-width:calc(100vw - 28px)}
  .hero-school img{width:54px;height:54px;flex-basis:54px}
  .hero-school span{font-size:clamp(14px,4vw,17px);white-space:normal;text-align:left}
- .legend{align-items:flex-start;flex-direction:column;gap:11px;padding:15px 18px}
- .legend div{justify-content:flex-start;gap:9px 16px}
- .legend span{font-size:11px}
 }
 
 /* Solve record drill-down and cautious deletion. */
@@ -788,7 +785,7 @@
  .topbar>.brand small{font-size:10px}
  .topbar>.mobile-menu{display:none!important}
  .topbar>.nav{grid-column:1/-1;grid-row:2;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 7px;padding-top:8px}
- .topbar>.nav a{font-size:11px;min-height:35px;padding:7px 5px}
+ .topbar>.nav a{font-size:12.5px;min-height:38px;padding:8px 6px}
  .topbar>.home-account,.topbar>.login-btn{grid-column:2;grid-row:1;max-width:130px;justify-self:end}
 }
 /* Interactive Rubik: drag with mouse/touch, with the logo kept on the white center sticker. */
@@ -843,7 +840,7 @@
  .topbar>.mobile-menu{display:none!important}
  .topbar>.nav{display:flex!important;flex:1 1 auto;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:2px;min-width:0;max-width:none;width:auto;margin:0;padding:0;border:0;position:static;background:transparent;box-shadow:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
  .topbar>.nav::-webkit-scrollbar{display:none}
- .topbar>.nav a{display:flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:0;min-height:32px;padding:7px 5px;border:1px solid transparent;border-radius:8px;background:transparent;color:#b7c1d2;font-size:11px;font-weight:650;line-height:1.2;text-align:center;white-space:nowrap}
+ .topbar>.nav a{display:flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:0;min-height:34px;padding:7px 6px;border:1px solid transparent;border-radius:8px;background:transparent;color:#b7c1d2;font-size:13px;font-weight:650;line-height:1.2;text-align:center;white-space:nowrap}
  .topbar>.nav a.active,.topbar>.nav a:hover{background:#1c2637;border-color:#34445f;color:#fff}
  .topbar>.home-account,.topbar>.login-btn{flex:0 0 auto;grid-area:auto;margin:0!important;max-width:135px}
 }
@@ -851,7 +848,7 @@
  .topbar{gap:14px;padding-left:22px!important;padding-right:20px!important}
  .topbar>.brand{flex-basis:165px}
  .topbar>.nav{gap:4px}
- .topbar>.nav a{font-size:11.5px;padding-left:7px;padding-right:7px}
+ .topbar>.nav a{font-size:13px;padding-left:8px;padding-right:8px}
 }
 @media(min-width:761px) and (max-width:1050px){
  .topbar{gap:7px;padding-left:12px!important;padding-right:12px!important}
@@ -859,7 +856,7 @@
  .topbar>.brand span{display:none}
  .topbar>.brand img{width:40px;height:40px}
  .topbar>.nav{justify-content:flex-start;gap:1px}
- .topbar>.nav a{font-size:10px;padding:6px 4px}
+ .topbar>.nav a{font-size:11.5px;padding:6px 5px}
  .topbar>.home-account{max-width:40px}
  .topbar>.home-account-text{display:none}
  .topbar>.home-account-link{padding:4px}
