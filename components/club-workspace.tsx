@@ -25,6 +25,21 @@ function formatDate(value: string) {
 
 function AttachmentList({ items }: { items: Attachment[] }) {
   if (!items.length) return null;
+  if (items.length === 1 && items[0].mimeType.startsWith("image/") && items[0].url) {
+    const item = items[0];
+    return <div className="club-attachments club-attachments-single-image">
+      <figure className="club-attachment-hero">
+        <a href={item.url} target="_blank" rel="noreferrer" aria-label={"Mở ảnh "+item.name}>
+          <img src={item.url} alt={item.name}/>
+        </a>
+        <figcaption>
+          <a className="club-attachment-download" href={item.url} target="_blank" rel="noreferrer" download={item.name}>
+            <File size={15}/> {item.name} · Mở / lưu ảnh ({Math.max(1, Math.round(item.size / 1024))} KB)
+          </a>
+        </figcaption>
+      </figure>
+    </div>;
+  }
   return <div className="club-attachments">{items.map(item => (
     <a className="club-attachment" href={item.url || "#"} key={item.path} target="_blank" rel="noreferrer">
       {item.mimeType.startsWith("image/") && item.url
