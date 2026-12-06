@@ -53,6 +53,7 @@ export default function AccountPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
   const [memberSearch, setMemberSearch] = useState("");
   const [error, setError] = useState("");
@@ -203,7 +204,7 @@ export default function AccountPage() {
       setBusy(false); return;
     }
 
-    let nextAvatarPath = avatarPath;
+    let nextAvatarPath = removeAvatar ? null : avatarPath;
     let uploadedAvatarPath: string | null = null;
     if (avatarFile) {
       if (!avatarFile.type.startsWith("image/")) {
@@ -248,6 +249,8 @@ export default function AccountPage() {
       setAvatarPath(nextAvatarPath);
       setAvatarUrl(await resolveAvatar(nextAvatarPath));
       setAvatarFile(null);
+      setRemoveAvatar(false);
+      window.dispatchEvent(new Event("profile-updated"));
       await supabase.from("activity_logs").insert({ actor_id: userId, action: "profile_updated", target_type: "profile", target_id: userId, details: { username: normalizedUsername } });
       setNotice("Thông tin tài khoản và ảnh đại diện đã được cập nhật.");
       await loadAccount(userId, email);
@@ -535,7 +538,8 @@ export default function AccountPage() {
           <div className="account-profile-top">
             <div className="account-avatar">
               {avatarPreviewUrl || avatarUrl ? <img src={avatarPreviewUrl || avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={36}/>}
-              <label className="account-avatar-edit" title="Đổi ảnh đại diện"><Camera size={15}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => setAvatarFile(event.target.files?.[0] ?? null)}/></label>
+              <label className="account-avatar-edit" title="Đổi ảnh đại diện"><Camera size={15}/><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={event => { setAvatarFile(event.target.files?.[0] ?? null); setRemoveAvatar(false); }}/></label>
+              {(avatarPath || avatarUrl || avatarPreviewUrl) && <button type="button" className="account-avatar-remove" title="Xóa ảnh đại diện" aria-label="Xóa ảnh đại diện" onClick={() => { setAvatarFile(null); setRemoveAvatar(true); setAvatarPath(null); setAvatarUrl(""); }}><Trash2 size={14}/></button>}
             </div>
             <div className="account-profile-copy">
               <h2>{displayName || username}</h2><p>@{username} · {status === "approved" ? "Đã được duyệt" : status === "suspended" ? "Đang bị tạm khóa" : "Chờ Leader phê duyệt"}</p>
@@ -551,7 +555,7 @@ export default function AccountPage() {
               <label>Tên hiển thị<input value={displayName} onChange={event => setDisplayName(event.target.value)} maxLength={80} required/></label>
               <label>Username đăng nhập<input value={username} onChange={event => setUsername(event.target.value)} minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" required/><small>Chỉ dùng chữ không dấu, số và dấu gạch dưới.</small></label>
               <label>Email đăng ký<input value={email} disabled readOnly/><small>Email chỉ dùng xác minh và khôi phục mật khẩu.</small></label>
-              <label>Ảnh đại diện<input value={avatarFile?.name ?? "Chưa chọn ảnh mới"} disabled readOnly/><small>{avatarFile ? "Ảnh đã được chọn và xem trước. Nhấn Lưu thông tin cá nhân để áp dụng." : "Chọn biểu tượng máy ảnh phía trên để thay ảnh."}</small></label>
+              <label>Ảnh đại diện<input value={avatarFile?.name ?? "Chưa chọn ảnh mới"} disabled readOnly/><small>{removeAvatar ? "Ảnh đại diện sẽ được xóa khi bạn nhấn Lưu thông tin cá nhân." : avatarFile ? "Ảnh đã được chọn và xem trước. Nhấn Lưu thông tin cá nhân để áp dụng." : "Chọn biểu tượng máy ảnh để thay ảnh hoặc nút xóa để gỡ ảnh hiện tại."}</small></label>
             </div>
             <button className="primary" type="submit" disabled={busy}><Save size={17}/> Lưu thông tin cá nhân</button>
           </form>
