@@ -1059,3 +1059,36 @@
  .all-history-member-heading h3{font-size:17px}
  .all-history-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Compact, subdued login action in the site header. */
+.topbar>.login-btn{
+  padding:8px 13px!important;
+  min-height:36px;
+  border-radius:11px!important;
+  border:1px solid #40516d!important;
+  background:#263750!important;
+  color:#dbe7ff!important;
+  box-shadow:none!important;
+  font-size:11px!important;
+  font-weight:750;
+  gap:6px;
+}
+.topbar>.login-btn:hover:not(:disabled){
+  border-color:#607ca9!important;
+  background:#314766!important;
+}
+.topbar>.login-btn:disabled{opacity:.72}
+
+/* Single-photo posts get a visible preview while retaining a separate file link. */
+.club-attachments-single-image{display:block;margin:12px 0 4px}
+.club-attachment-hero{display:grid;gap:8px;max-width:min(100%,760px);margin:0}
+.club-attachment-hero>a:first-child{display:block;overflow:hidden;border:1px solid #3b4b64;border-radius:13px;background:#0d1420}
+.club-attachment-hero img{display:block;width:100%;max-height:540px;object-fit:contain;background:#0b111c}
+.club-attachment-hero figcaption{display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.club-attachment-download{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #3a4c69;border-radius:9px;background:#17243a;color:#c5d8ff;text-decoration:none;font-size:11px;font-weight:700}
+.club-attachment-download:hover{border-color:#7799d7;background:#223653}
+@media(max-width:650px){
+ .topbar>.login-btn{padding:7px 10px!important;min-height:33px;font-size:10px!important}
+ .club-attachment-hero img{max-height:360px}
+}
