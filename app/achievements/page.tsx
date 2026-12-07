@@ -220,12 +220,18 @@ export default function AchievementsPage() {
   const chartWidth=Math.max(320,Math.min(720,chartSolves.length*70+120));
   const chartMinValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.min(value,effectiveTime(solve)):value,Number.POSITIVE_INFINITY);
   const chartMaxValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.max(value,effectiveTime(solve)):value,0);
-  const chartLower=Number.isFinite(chartMinValue)?Math.max(0,chartMinValue-Math.max(500,(chartMaxValue-chartMinValue)*.12)):0;
-  const chartUpper=Math.max(chartMaxValue+Math.max(500,(chartMaxValue-chartMinValue)*.12),chartLower+1000);
+  const chartRawRange=Number.isFinite(chartMinValue)?Math.max(1000,chartMaxValue-chartMinValue):4000;
+  const chartTargetStep=chartRawRange/4;
+  const chartTickStep=[500,1000,2000,2500,5000,10000,15000,20000,30000,60000].find(step=>step>=chartTargetStep)??60000;
+  const chartLower=Number.isFinite(chartMinValue)?Math.max(0,Math.floor(chartMinValue/chartTickStep)*chartTickStep):0;
+  const chartUpper=Math.max(chartLower+chartTickStep,Math.ceil(chartMaxValue/chartTickStep)*chartTickStep);
+  const chartPlotTop=42;
+  const chartPlotBottom=210;
+  const chartTicks=Array.from({length:Math.min(8,Math.floor((chartUpper-chartLower)/chartTickStep)+1)},(_,index)=>chartLower+index*chartTickStep);
   const chartPoints=chartSolves.map((solve,index)=>{
     const value=effectiveTime(solve);
     const x=chartSolves.length<=1?chartWidth/2:60+index*(chartWidth-120)/(chartSolves.length-1);
-    const y=solve.penalty==="dnf"?34:210-((value-chartLower)/(chartUpper-chartLower))*160;
+    const y=solve.penalty==="dnf"?chartPlotTop-8:chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
     return {solve,index,x,y,value};
   });
   const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
@@ -589,7 +595,7 @@ export default function AchievementsPage() {
                 <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
                   <small>INSPECTION · 15 GIÂY</small>
                   <strong>{inspectionElapsedMs>=17000?"DNF":inspectionElapsedMs>=15000?"+2":Math.ceil(inspectionRemaining/1000)}</strong>
-                  <span>{inspectionElapsedMs>=17000?"Đã quá 17 giây · DNF tự động":inspectionElapsedMs>=15000?"Đã quá 15 giây · +2 tự động":"Giữ 3 giây rồi thả để bắt đầu giải"}</span>
+                  <span>{inspectionElapsedMs>=17000?"Đã quá 17 giây · DNF tự động":inspectionElapsedMs>=15000?"Đã quá 15 giây · +2 tự động":"Giữ 1,5 giây rồi thả để bắt đầu giải"}</span>
                 </div>:
                 <div className="timer-digits">{formatClock(elapsedMs)}</div>}
               {timerMode!=="running"&&timerMode!=="stopped"&&holdVisual!=="idle"&&
@@ -661,17 +667,20 @@ export default function AchievementsPage() {
               <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ 10 lượt giải gần nhất</h2><p className="muted">Chỉ hiển thị thời gian của 10 lượt 3×3 gần nhất; các lượt cũ hơn không hiện trên biểu đồ.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
                 <div className="achievement-chart-scroll line-chart-scroll">
-                  <svg className="line-history-chart" width={chartWidth} height="260" viewBox={"0 0 "+chartWidth+" 260"} role="img" aria-label="Biểu đồ đường toàn bộ lượt giải 3×3 từ đầu">
-                    {[50,103,156,210].map(y=><g key={y}><line x1="48" y1={y} x2={chartWidth-36} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="8" y={y+4} fill="#8796ad" fontSize="10">{y===50?"Chậm":y===210?"Nhanh":""}</text></g>)}
-                    {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
-                    {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point">
+                  <svg className="line-history-chart" width={chartWidth} height="260" viewBox={"0 0 "+chartWidth+" 260"} role="img" aria-label="Biểu đồ 10 lượt giải 3×3 gần nhất; chọn một điểm để xem chi tiết">
+                    {chartTicks.map(value=>{
+                      const y=chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
+                      return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
+                    })}
+                    {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>}
+                    {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point" role="button" tabIndex={0} aria-label={"Lượt giải "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+". Chọn để xem chi tiết."} onClick={()=>setSelectedSolve(point.solve)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedSolve(point.solve);}}}>
                       <title>{[
                         point.solve.penalty==="dnf"?"DNF":formatTime(point.value),
                         new Date(point.solve.solved_at).toLocaleString("vi-VN"),
-                        "Scramble: "+point.solve.scramble,
+                        "Nhấn để xem scramble và thông tin lượt giải",
                         point.solve.penalty==="plus2"?"+2 giây":point.solve.penalty==="dnf"?"DNF":"OK",
                       ].join(" · ")}</title>
-                      <circle cx={point.x} cy={point.y} r="6" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
+                      <circle cx={point.x} cy={point.y} r="7" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
                     </g>)}
                   </svg>
                 </div>}
