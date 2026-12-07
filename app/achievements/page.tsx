@@ -711,7 +711,7 @@ export default function AchievementsPage() {
               <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ 10 lượt giải gần nhất</h2><p className="muted">Chỉ hiển thị thời gian của 10 lượt 3×3 gần nhất; các lượt cũ hơn không hiện trên biểu đồ.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
                 <div className="achievement-chart-scroll line-chart-scroll">
-                  <svg className="line-history-chart" width={chartWidth} height="360" viewBox={"0 0 "+chartWidth+" 360"} role="img" aria-label="Biểu đồ 10 lượt giải 3×3 gần nhất; chọn một điểm để xem chi tiết">
+                  <svg className="line-history-chart" width="100%" height="360" viewBox={"0 0 "+chartWidth+" 360"} preserveAspectRatio="none" role="img" aria-label="Biểu đồ 10 lượt giải 3×3 gần nhất; chọn một điểm để xem chi tiết">
                     {chartTicks.map(value=>{
                       const y=chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
                       return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
