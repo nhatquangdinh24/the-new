@@ -385,23 +385,28 @@ export default function AchievementsPage() {
   async function updateLastSolvePenalty(nextPenalty:Penalty){
     if(!lastSavedSolve||penaltyBusy||lastSavedSolve.penalty===nextPenalty)return;
     setPenaltyBusy(true);setError("");
-    const {data:updated,error:updateError}=await supabase.rpc("update_solve_penalty",{
-      p_solve_id:lastSavedSolve.id,
-      p_penalty:nextPenalty,
-    });
-    if(updateError){
-      setError("Không cập nhật được mức phạt: "+updateError.message);
-    }else if(updated!==true){
-      setError("Không tìm thấy lượt giải vừa ghi nhận để cập nhật mức phạt.");
-    }else{
-      const revisedSolve={...lastSavedSolve,penalty:nextPenalty};
-      setLastSavedSolve(revisedSolve);
-      setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
-      setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
-      const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
-      if(!boardError)setRanking((board??[]) as Ranking[]);
+    try{
+      const {data:updated,error:updateError}=await supabase.rpc("update_solve_penalty",{
+        p_solve_id:lastSavedSolve.id,
+        p_penalty:nextPenalty,
+      });
+      if(updateError){
+        setError("Không cập nhật được mức phạt: "+updateError.message);
+      }else if(updated!==true){
+        setError("Không tìm thấy lượt giải vừa ghi nhận để cập nhật mức phạt.");
+      }else{
+        const revisedSolve={...lastSavedSolve,penalty:nextPenalty};
+        setLastSavedSolve(revisedSolve);
+        setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
+        setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
+        const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
+        if(!boardError)setRanking((board??[]) as Ranking[]);
+      }
+    }catch(updateError){
+      setError("Không cập nhật được mức phạt: "+(updateError instanceof Error?updateError.message:"Lỗi kết nối"));
+    }finally{
+      setPenaltyBusy(false);
     }
-    setPenaltyBusy(false);
   }
 
   async function loadFullHistory(){
