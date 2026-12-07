@@ -1444,3 +1444,27 @@
   .achievement-recent-open{grid-template-columns:25px minmax(0,1fr) auto;gap:7px;padding:10px 8px}
   .achievement-recent-detail{display:none}
 }
+
+
+/* Give the solve-history chart real vertical space and allow horizontal browsing on small screens. */
+.achievement-chart-panel .line-chart-scroll{
+  width:100%;
+  max-width:100%;
+  overflow-x:auto!important;
+  overflow-y:hidden;
+  padding:12px 6px 16px;
+  scrollbar-width:thin;
+}
+.achievement-chart-panel .line-history-chart{
+  display:block;
+  width:auto!important;
+  min-width:640px;
+  max-width:none!important;
+  height:360px!important;
+}
+.achievement-chart-panel .history-chart-point circle:first-of-type{r:19}
+.achievement-chart-panel .history-chart-point circle:last-of-type{r:8}
+@media(max-width:760px){
+  .achievement-chart-panel .line-chart-scroll{overflow-x:auto!important;padding:10px 4px 14px}
+  .achievement-chart-panel .line-history-chart{height:340px!important;min-width:640px}
+}
