@@ -185,6 +185,8 @@ export default function AchievementsPage() {
   const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
   const [selectedSolveIds,setSelectedSolveIds]=useState<string[]>([]);
   const [hoveredChartPoint,setHoveredChartPoint]=useState<string|null>(null);
+  const [chartContainerWidth,setChartContainerWidth]=useState(0);
+  const chartContainerRef=useRef<HTMLDivElement|null>(null);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
   const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
   const [puzzleType,setPuzzleType]=useState<PuzzleType>("3x3");
@@ -209,6 +211,17 @@ export default function AchievementsPage() {
   const pointerHoldRef=useRef(false);
   const [holdVisual,setHoldVisual]=useState<"idle"|"holding"|"armed">("idle");
 
+  useEffect(()=>{
+    const element=chartContainerRef.current;
+    if(!element)return;
+    const observer=new ResizeObserver(entries=>{
+      const width=Math.floor(entries[0]?.contentRect.width??element.clientWidth);
+      if(width>0)setChartContainerWidth(width);
+    });
+    observer.observe(element);
+    return ()=>observer.disconnect();
+  },[]);
+
   const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
   const threeByThreeSolves=useMemo(()=>solves.filter(solve=>solve.puzzle_type==="3x3"),[solves]);
@@ -220,7 +233,9 @@ export default function AchievementsPage() {
   const bestAo12=bestAverage(threeByThreeSolves,12);
   const chartSolves=threeByThreeSolves.slice(0,10).reverse();
   const latestSolve=solves[0]??null;
-  const chartWidth=Math.max(640,Math.min(1000,chartSolves.length*85+140));
+  const chartWidth=Math.max(320,chartContainerWidth||900);
+  const chartLeftMargin=chartWidth<500?48:68;
+  const chartRightMargin=chartWidth<500?22:42;
   const chartMinValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.min(value,effectiveTime(solve)):value,Number.POSITIVE_INFINITY);
   const chartMaxValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.max(value,effectiveTime(solve)):value,0);
   const chartRawRange=Number.isFinite(chartMinValue)?Math.max(1000,chartMaxValue-chartMinValue):4000;
@@ -233,7 +248,7 @@ export default function AchievementsPage() {
   const chartTicks=Array.from({length:Math.min(8,Math.floor((chartUpper-chartLower)/chartTickStep)+1)},(_,index)=>chartLower+index*chartTickStep);
   const chartPoints=chartSolves.map((solve,index)=>{
     const value=effectiveTime(solve);
-    const x=chartSolves.length<=1?chartWidth/2:68+index*(chartWidth-118)/(chartSolves.length-1);
+    const x=chartSolves.length<=1?chartWidth/2:chartLeftMargin+index*(chartWidth-chartLeftMargin-chartRightMargin)/(chartSolves.length-1);
     const y=solve.penalty==="dnf"?chartPlotTop-8:chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
     return {solve,index,x,y,value};
   });
@@ -710,8 +725,8 @@ export default function AchievementsPage() {
             <div className="panel achievement-chart-panel">
               <div className="achievement-panel-title"><div><span className="leadership-label">FULL 3×3 HISTORY</span><h2>Biểu đồ 10 lượt giải gần nhất</h2><p className="muted">Chỉ hiển thị thời gian của 10 lượt 3×3 gần nhất; các lượt cũ hơn không hiện trên biểu đồ.</p></div><span className="muted">Thấp hơn là tốt hơn</span></div>
               {chartSolves.length===0?<div className="achievement-chart-empty">Chưa có dữ liệu 3×3. Hãy lưu lượt giải đầu tiên để bắt đầu biểu đồ.</div>:
-                <div className="achievement-chart-scroll line-chart-scroll">
-                  <svg className="line-history-chart" width="100%" height="360" viewBox={"0 0 "+chartWidth+" 360"} preserveAspectRatio="none" role="img" aria-label="Biểu đồ 10 lượt giải 3×3 gần nhất; chọn một điểm để xem chi tiết">
+                <div ref={chartContainerRef} className="achievement-chart-scroll line-chart-scroll">
+                  <svg className="line-history-chart" width={chartWidth} height="360" viewBox={"0 0 "+chartWidth+" 360"} role="img" aria-label="Biểu đồ 10 lượt giải 3×3 gần nhất; chọn một điểm để xem chi tiết">
                     {chartTicks.map(value=>{
                       const y=chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
                       return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
