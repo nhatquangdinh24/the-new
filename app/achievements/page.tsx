@@ -253,12 +253,23 @@ export default function AchievementsPage() {
     return {solve,index,x,y,value};
   });
   const chartLineSegments:SolvePoint[][]=[];
+  const chartDnfBridges:{from:SolvePoint;to:SolvePoint}[]=[];
   let activeChartSegment:SolvePoint[]=[];
+  let previousValidChartPoint:SolvePoint|null=null;
+  let crossedDnf=false;
   for(const point of chartPoints){
     if(point.solve.penalty==="dnf"){
       if(activeChartSegment.length>1)chartLineSegments.push(activeChartSegment);
       activeChartSegment=[];
-    }else activeChartSegment.push(point);
+      if(previousValidChartPoint)crossedDnf=true;
+      continue;
+    }
+    if(crossedDnf&&previousValidChartPoint){
+      chartDnfBridges.push({from:previousValidChartPoint,to:point});
+      crossedDnf=false;
+    }
+    activeChartSegment.push(point);
+    previousValidChartPoint=point;
   }
   if(activeChartSegment.length>1)chartLineSegments.push(activeChartSegment);
   const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.best_ao5_ms??Infinity)-(b.best_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
@@ -732,6 +743,7 @@ export default function AchievementsPage() {
                       return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
                     })}
                     {chartLineSegments.map((segment,index)=><polyline key={"segment-"+index} points={segment.map(point=>point.x+","+point.y).join(" ")} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>)}
+                    {chartDnfBridges.map((bridge,index)=><line key={"dnf-bridge-"+index} x1={bridge.from.x} y1={bridge.from.y} x2={bridge.to.x} y2={bridge.to.y} stroke="#8daaff" strokeWidth="2.5" strokeDasharray="7 7" strokeLinecap="round" opacity=".85" pointerEvents="none"/>)}
                     {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point" role="button" tabIndex={0} aria-label={"Lượt giải "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+". Chọn để xem chi tiết."} onMouseEnter={()=>setHoveredChartPoint(point.solve.id)} onMouseLeave={()=>setHoveredChartPoint(null)} onFocus={()=>setHoveredChartPoint(point.solve.id)} onBlur={()=>setHoveredChartPoint(null)} onClick={()=>setSelectedSolve(point.solve)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedSolve(point.solve);}}}>
                       <title>{[
                         point.solve.penalty==="dnf"?"DNF":formatTime(point.value),
