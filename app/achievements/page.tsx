@@ -24,6 +24,7 @@ type Ranking = {
 };
 type HistoryRow = Solve & { memberName: string; username: string };
 type SolveDetail = Solve & { memberName?: string; username?: string };
+type SolvePoint = { solve: Solve; index: number; x: number; y: number; value: number };
 
 const puzzleTypes: { id: PuzzleType; label: string }[] = [
   { id: "3x3", label: "3×3 Rubik" },
@@ -182,6 +183,7 @@ export default function AchievementsPage() {
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
   const [selectedAllMemberId,setSelectedAllMemberId]=useState<string|null>(null);
   const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
+  const [selectedSolveIds,setSelectedSolveIds]=useState<string[]>([]);
   const [hoveredChartPoint,setHoveredChartPoint]=useState<string|null>(null);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
   const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
@@ -235,7 +237,15 @@ export default function AchievementsPage() {
     const y=solve.penalty==="dnf"?chartPlotTop-8:chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
     return {solve,index,x,y,value};
   });
-  const chartPolyline=chartPoints.map(point=>point.x+","+point.y).join(" ");
+  const chartLineSegments:SolvePoint[][]=[];
+  let activeChartSegment:SolvePoint[]=[];
+  for(const point of chartPoints){
+    if(point.solve.penalty==="dnf"){
+      if(activeChartSegment.length>1)chartLineSegments.push(activeChartSegment);
+      activeChartSegment=[];
+    }else activeChartSegment.push(point);
+  }
+  if(activeChartSegment.length>1)chartLineSegments.push(activeChartSegment);
   const sortedRanking=[...ranking].sort((a,b)=>(a.current_ao5_ms??Infinity)-(b.current_ao5_ms??Infinity)||(a.best_ao5_ms??Infinity)-(b.best_ao5_ms??Infinity)||(a.personal_best_ms??Infinity)-(b.personal_best_ms??Infinity));
   const allMembers=useMemo(()=>{
     const grouped=new Map<string,{profileId:string;memberName:string;username:string;rows:HistoryRow[]}>();
@@ -458,6 +468,37 @@ export default function AchievementsPage() {
     setBusy(false);
   }
 
+  async function deleteSelectedSolves(rows:Solve[]){
+    const selected=rows.filter(row=>selectedSolveIds.includes(row.id));
+    if(!selected.length||busy)return;
+    if(selected.some(row=>row.profile_id!==userId&&!canSeeAll)){
+      setError("Bạn không có quyền xóa một hoặc nhiều lượt đã chọn.");
+      return;
+    }
+    if(!window.confirm("Xóa vĩnh viễn "+selected.length+" lượt giải đã chọn? Lịch sử, biểu đồ và bảng xếp hạng sẽ được tính lại. Thao tác này không thể hoàn tác."))return;
+    setBusy(true);setError("");setNotice("");
+    let deletedCount=0;
+    let failure="";
+    for(const row of selected){
+      const {data:deleted,error:deleteError}=await supabase.rpc("delete_solve",{p_solve_id:row.id});
+      if(deleteError||deleted!==true){
+        failure=deleteError?.message??"Máy chủ không xác nhận xóa một lượt giải.";
+        break;
+      }
+      deletedCount++;
+    }
+    setSelectedSolveIds([]);
+    if(failure)setError("Đã xóa "+deletedCount+"/"+selected.length+" lượt. Lỗi: "+failure);
+    else setNotice("Đã xóa thành công "+deletedCount+" lượt giải.");
+    await loadData(userId,roleIds);
+    if(tab==="all")await loadFullHistory();
+    setBusy(false);
+  }
+
+  function toggleSolveSelection(id:string){
+    setSelectedSolveIds(current=>current.includes(id)?current.filter(value=>value!==id):[...current,id]);
+  }
+
   function beginTimerHold(){
     if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
     holdArmedRef.current=false;
@@ -675,7 +716,7 @@ export default function AchievementsPage() {
                       const y=chartPlotBottom-((value-chartLower)/(chartUpper-chartLower))*(chartPlotBottom-chartPlotTop);
                       return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
                     })}
-                    {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>}
+                    {chartLineSegments.map((segment,index)=><polyline key={"segment-"+index} points={segment.map(point=>point.x+","+point.y).join(" ")} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>)}
                     {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point" role="button" tabIndex={0} aria-label={"Lượt giải "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+". Chọn để xem chi tiết."} onMouseEnter={()=>setHoveredChartPoint(point.solve.id)} onMouseLeave={()=>setHoveredChartPoint(null)} onFocus={()=>setHoveredChartPoint(point.solve.id)} onBlur={()=>setHoveredChartPoint(null)} onClick={()=>setSelectedSolve(point.solve)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedSolve(point.solve);}}}>
                       <title>{[
                         point.solve.penalty==="dnf"?"DNF":formatTime(point.value),
@@ -700,8 +741,14 @@ export default function AchievementsPage() {
             <div className="achievement-panel-title"><div><span className="leadership-label">PUZZLE-SPECIFIC HISTORY</span><h2>Lịch sử đã giải</h2><p className="muted">Mỗi loại Rubik có danh sách riêng. Chọn một kết quả để xem scramble, hoặc xóa riêng lượt giải.</p></div></div>
             <div className="history-puzzle-tabs">{puzzleTypes.map(item=><button className={historyType===item.id?"active":""} key={item.id} onClick={()=>setHistoryType(item.id)}>{item.label}</button>)}</div>
             <div className="achievement-panel-title"><strong>{puzzleLabel(historyType)}</strong><span className="club-count">{historySolves.length} lượt</span></div>
-            {historySolves.length===0?<div className="achievement-chart-empty">Chưa có lượt {puzzleLabel(historyType)} nào được lưu.</div>:
+            {historySolves.length===0?<div className="achievement-chart-empty">Chưa có lượt {puzzleLabel(historyType)} nào được lưu.</div>:<>
+              <div className="bulk-solve-toolbar">
+                <label><input type="checkbox" checked={historySolves.length>0&&historySolves.every(row=>selectedSolveIds.includes(row.id))} onChange={event=>setSelectedSolveIds(current=>event.target.checked?Array.from(new Set([...current,...historySolves.map(row=>row.id)])):current.filter(id=>!historySolves.some(row=>row.id===id)))} /> Chọn tất cả ({historySolves.length})</label>
+                <span>{historySolves.filter(row=>selectedSolveIds.includes(row.id)).length} đã chọn</span>
+                <button type="button" className="bulk-delete-button" onClick={()=>void deleteSelectedSolves(historySolves)} disabled={busy||!historySolves.some(row=>selectedSolveIds.includes(row.id))}><Trash2 size={15}/> Xóa đã chọn</button>
+              </div>
               <div className="achievement-recent-list">{historySolves.map((row,index)=><div className="achievement-recent-row" key={row.id}>
+                <label className="achievement-recent-select" aria-label={"Chọn lượt giải "+(index+1)}><input type="checkbox" checked={selectedSolveIds.includes(row.id)} onChange={()=>toggleSolveSelection(row.id)}/></label>
                 <button type="button" className="achievement-recent-open" onClick={()=>setSelectedSolve(row)}>
                   <span className="achievement-recent-index">{historySolves.length-index}</span>
                   <span className="achievement-recent-main"><strong>{puzzleLabel(row.puzzle_type)}</strong><small>{new Date(row.solved_at).toLocaleString("vi-VN")} · {row.note?.trim()||"Không có ghi chú"}</small></span>
@@ -709,7 +756,8 @@ export default function AchievementsPage() {
                   <span className="achievement-recent-detail">Chi tiết →</span>
                 </button>
                 <button type="button" className="achievement-recent-delete" title="Xóa thành tích này" aria-label={"Xóa thành tích "+(index+1)} onClick={()=>void deleteSolve(row)} disabled={busy}><Trash2 size={16}/></button>
-              </div>)}</div>}
+              </div>)}</div>
+            </>}
           </section>:
           tab==="all"?<section className="panel achievement-history-panel">
             <div className="achievement-panel-title"><div><span className="leadership-label">ADMIN HISTORY</span><h2>Lịch sử giải toàn bộ thành viên</h2><p className="muted">Chọn tên thành viên để mở bảng thành tích và lịch sử riêng. Danh sách được sắp xếp theo tên.</p></div><span className="club-count">{allMembers.length} thành viên · {allHistory.length} lượt</span></div>
