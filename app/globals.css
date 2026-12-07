@@ -1285,3 +1285,38 @@
   .timer-controls .timer-main-action{display:none!important}
   .timer-controls{margin-top:8px}
 }
+
+/* Keep the solve chart inside the viewport and make each solve dot the only label. */
+.line-chart-scroll{
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  overflow:hidden!important;
+}
+.line-chart-scroll .line-history-chart{
+  display:block;
+  width:100%!important;
+  max-width:100%;
+  height:auto;
+  min-width:0;
+}
+.history-chart-point{cursor:help}
+.history-chart-point circle{transition:r .12s ease,stroke-width .12s ease}
+.history-chart-point:hover circle{r:8;stroke:#ffffff;stroke-width:2.5}
+.timer-last-solve,.timer-last-solve-actions,.timer-last-solve-actions .penalty-selector{
+  position:relative;
+  z-index:2;
+  pointer-events:auto;
+}
+.timer-last-solve-actions .penalty-selector button{
+  position:relative;
+  z-index:3;
+  min-height:44px;
+  touch-action:manipulation;
+  pointer-events:auto;
+}
+@media(max-width:760px){
+  .line-chart-scroll{overflow:hidden!important;padding:0 2px}
+  .line-chart-scroll .line-history-chart{width:100%!important;height:auto}
+  .timer-last-solve-actions .penalty-selector button{min-height:48px;font-size:14px}
+}
