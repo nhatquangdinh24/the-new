@@ -217,7 +217,7 @@ export default function AchievementsPage() {
   const bestAo12=bestAverage(threeByThreeSolves,12);
   const chartSolves=threeByThreeSolves.slice(0,10).reverse();
   const latestSolve=solves[0]??null;
-  const chartWidth=Math.max(720,chartSolves.length*70+120);
+  const chartWidth=Math.max(320,Math.min(720,chartSolves.length*70+120));
   const chartMinValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.min(value,effectiveTime(solve)):value,Number.POSITIVE_INFINITY);
   const chartMaxValue=chartSolves.reduce((value,solve)=>Number.isFinite(effectiveTime(solve))?Math.max(value,effectiveTime(solve)):value,0);
   const chartLower=Number.isFinite(chartMinValue)?Math.max(0,chartMinValue-Math.max(500,(chartMaxValue-chartMinValue)*.12)):0;
@@ -452,7 +452,7 @@ export default function AchievementsPage() {
     holdTimeoutRef.current=window.setTimeout(()=>{
       holdArmedRef.current=true;
       setHoldVisual("armed");
-    },3000);
+    },1500);
   }
   function cancelTimerHold(){
     if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
@@ -502,11 +502,15 @@ export default function AchievementsPage() {
       );
     };
     const handleSpaceDown=(event:KeyboardEvent)=>{
-      if(event.code!=="Space"||event.repeat||event.altKey||event.ctrlKey||event.metaKey)return;
-      if(isEditableTarget(event.target)||isTimerExcludedArea(event.target))return;
-      if(!allowed||!userId||loading||busy||penaltyBusy)return;
+      if(event.code!=="Space"||event.altKey||event.ctrlKey||event.metaKey)return;
+      if(isEditableTarget(event.target))return;
+      // Cancel Space's native page-scroll behavior even when focus is outside
+      // the timer. Keep native button behavior available in excluded controls.
+      if(isTimerExcludedArea(event.target))return;
       event.preventDefault();
       event.stopImmediatePropagation();
+      if(event.repeat)return;
+      if(!allowed||!userId||loading||busy||penaltyBusy)return;
       spaceKeyDownRef.current=true;
       spaceStoppedSolveRef.current=false;
       if(timerMode==="running"){
@@ -574,7 +578,7 @@ export default function AchievementsPage() {
               onPointerCancel={()=>{pointerHoldRef.current=false;cancelTimerHold();}}
               onContextMenu={event=>event.preventDefault()}
               role="button"
-              aria-label={timerMode==="running"?"Chạm để dừng đồng hồ":"Giữ 3 giây rồi thả để bắt đầu đồng hồ"}
+              aria-label={timerMode==="running"?"Chạm để dừng đồng hồ":"Giữ 1,5 giây rồi thả để bắt đầu đồng hồ"}
             >
               {timerMode==="inspection"?
                 <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
@@ -584,7 +588,7 @@ export default function AchievementsPage() {
                 </div>:
                 <div className="timer-digits">{formatClock(elapsedMs)}</div>}
               {timerMode!=="running"&&timerMode!=="stopped"&&holdVisual!=="idle"&&
-                <div className="timer-hold-status">{holdVisual==="armed"?"ĐÃ SẴN SÀNG · THẢ TAY ĐỂ BẮT ĐẦU":"GIỮ ĐỦ 3 GIÂY ĐỂ SẴN SÀNG"}</div>}
+                <div className="timer-hold-status">{holdVisual==="armed"?"ĐÃ SẴN SÀNG · THẢ TAY ĐỂ BẮT ĐẦU":"GIỮ 1,5 GIÂY ĐỂ SẴN SÀNG"}</div>}
             </div>
             <div className="timer-controls">
               {timerMode==="running"?
@@ -611,7 +615,7 @@ export default function AchievementsPage() {
                 <input type="checkbox" checked={inspectionAutoPenalty} disabled={!inspectionEnabled||timerMode==="inspection"||timerMode==="running"} onChange={event=>void savePreference(inspectionEnabled,event.target.checked)}/>
               </label>
             </details>
-            {timerMode==="ready"&&<p className="timer-keyboard-hint">Giữ Space 3 giây đến khi số chuyển xanh rồi thả để bắt đầu · Nhấn Space để dừng.</p>}
+            {timerMode==="ready"&&<p className="timer-keyboard-hint">Giữ Space 1,5 giây đến khi số chuyển xanh rồi thả để bắt đầu · Nhấn Space để dừng.</p>}
             {timerMode==="stopped"&&!busy&&error&&<div className="save-solve-panel">
               <span>Chưa lưu được kết quả. Thời gian vẫn đang được giữ lại.</span>
               <button className="primary" onClick={()=>void saveSolve(elapsedMs,penalty)}><RefreshCw size={16}/> Thử lưu lại</button>
@@ -655,11 +659,14 @@ export default function AchievementsPage() {
                   <svg className="line-history-chart" width={chartWidth} height="260" viewBox={"0 0 "+chartWidth+" 260"} role="img" aria-label="Biểu đồ đường toàn bộ lượt giải 3×3 từ đầu">
                     {[50,103,156,210].map(y=><g key={y}><line x1="48" y1={y} x2={chartWidth-36} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="8" y={y+4} fill="#8796ad" fontSize="10">{y===50?"Chậm":y===210?"Nhanh":""}</text></g>)}
                     {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>}
-                    {chartPoints.map(point=><g key={point.solve.id}>
-                      <title>{"Lượt "+(point.index+1)+" · "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+" · "+new Date(point.solve.solved_at).toLocaleString("vi-VN")}</title>
-                      <circle cx={point.x} cy={point.y} r="5.5" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
-                      <text x={point.x} y={Math.max(17,point.y-13)} fill="#dce6ff" fontSize="10" textAnchor="middle">{point.solve.penalty==="dnf"?"DNF":formatTime(point.value)}</text>
-                      <text x={point.x} y="244" fill="#8796ad" fontSize="10" textAnchor="middle">{point.index+1}</text>
+                    {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point">
+                      <title>{[
+                        point.solve.penalty==="dnf"?"DNF":formatTime(point.value),
+                        new Date(point.solve.solved_at).toLocaleString("vi-VN"),
+                        "Scramble: "+point.solve.scramble,
+                        point.solve.penalty==="plus2"?"+2 giây":point.solve.penalty==="dnf"?"DNF":"OK",
+                      ].join(" · ")}</title>
+                      <circle cx={point.x} cy={point.y} r="6" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
                     </g>)}
                   </svg>
                 </div>}
