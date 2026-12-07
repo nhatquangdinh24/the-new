@@ -182,6 +182,7 @@ export default function AchievementsPage() {
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
   const [selectedAllMemberId,setSelectedAllMemberId]=useState<string|null>(null);
   const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
+  const [hoveredChartPoint,setHoveredChartPoint]=useState<string|null>(null);
   const [tab,setTab]=useState<"overview"|"history"|"ranking"|"all">("overview");
   const [historyType,setHistoryType]=useState<PuzzleType>("3x3");
   const [puzzleType,setPuzzleType]=useState<PuzzleType>("3x3");
@@ -675,14 +676,19 @@ export default function AchievementsPage() {
                       return <g key={value}><line x1="54" y1={y} x2={chartWidth-30} y2={y} stroke="#344258" strokeWidth="1" strokeDasharray="4 6"/><text x="48" y={y+4} textAnchor="end" fill="#a9b8ce" fontSize="11">{(value/1000).toFixed(value%1000===0?0:1)}s</text></g>;
                     })}
                     {chartPoints.length>1&&<polyline points={chartPolyline} fill="none" stroke="#8daaff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>}
-                    {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point" role="button" tabIndex={0} aria-label={"Lượt giải "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+". Chọn để xem chi tiết."} onClick={()=>setSelectedSolve(point.solve)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedSolve(point.solve);}}}>
+                    {chartPoints.map(point=><g key={point.solve.id} className="history-chart-point" role="button" tabIndex={0} aria-label={"Lượt giải "+(point.solve.penalty==="dnf"?"DNF":formatTime(point.value))+". Chọn để xem chi tiết."} onMouseEnter={()=>setHoveredChartPoint(point.solve.id)} onMouseLeave={()=>setHoveredChartPoint(null)} onFocus={()=>setHoveredChartPoint(point.solve.id)} onBlur={()=>setHoveredChartPoint(null)} onClick={()=>setSelectedSolve(point.solve)} onKeyDown={event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();setSelectedSolve(point.solve);}}}>
                       <title>{[
                         point.solve.penalty==="dnf"?"DNF":formatTime(point.value),
                         new Date(point.solve.solved_at).toLocaleString("vi-VN"),
                         "Nhấn để xem scramble và thông tin lượt giải",
                         point.solve.penalty==="plus2"?"+2 giây":point.solve.penalty==="dnf"?"DNF":"OK",
                       ].join(" · ")}</title>
+                      <circle cx={point.x} cy={point.y} r="15" fill="transparent"/>
                       <circle cx={point.x} cy={point.y} r="7" fill={point.solve.penalty==="dnf"?"#df6875":"#a8bdff"} stroke="#121a29" strokeWidth="2"/>
+                      {hoveredChartPoint===point.solve.id&&<g className="chart-hover-tooltip" pointerEvents="none">
+                        <rect x={Math.max(4,Math.min(chartWidth-112,point.x-52))} y={Math.max(4,point.y-36)} width="108" height="25" rx="7"/>
+                        <text x={Math.max(58,Math.min(chartWidth-58,point.x+2))} y={Math.max(21,point.y-19)} textAnchor="middle">{point.solve.penalty==="dnf"?"DNF":formatTime(point.value)+(point.solve.penalty==="plus2"?" (+2)":"")}</text>
+                      </g>}
                     </g>)}
                   </svg>
                 </div>}
