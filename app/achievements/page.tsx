@@ -389,27 +389,28 @@ export default function AchievementsPage() {
   }
 
   async function updateLastSolvePenalty(nextPenalty:Penalty){
-    if(!lastSavedSolve||penaltyBusy||lastSavedSolve.penalty===nextPenalty)return;
-    setPenaltyBusy(true);setError("");
+    const previousSolve=lastSavedSolve;
+    if(!previousSolve||penaltyBusy||previousSolve.penalty===nextPenalty)return;
+    const revisedSolve={...previousSolve,penalty:nextPenalty};
+    // Reflect the selected penalty immediately; revert it if the database rejects the update.
+    setLastSavedSolve(revisedSolve);
+    setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
+    setPenaltyBusy(true);setError("");setNotice("");
     try{
       const {data:updated,error:updateError}=await supabase.rpc("update_solve_penalty",{
-        p_solve_id:lastSavedSolve.id,
+        p_solve_id:previousSolve.id,
         p_penalty:nextPenalty,
       });
-      if(updateError){
-        setError("Không cập nhật được mức phạt: "+updateError.message);
-      }else if(updated!==true){
-        setError("Không tìm thấy lượt giải vừa ghi nhận để cập nhật mức phạt.");
-      }else{
-        const revisedSolve={...lastSavedSolve,penalty:nextPenalty};
-        setLastSavedSolve(revisedSolve);
-        setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
-        setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
-        const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
-        if(!boardError)setRanking((board??[]) as Ranking[]);
-      }
+      if(updateError)throw updateError;
+      if(updated!==true)throw new Error("Máy chủ không xác nhận đã cập nhật lượt giải.");
+      setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
+      const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
+      if(!boardError)setRanking((board??[]) as Ranking[]);
     }catch(updateError){
+      setLastSavedSolve(previousSolve);
+      setSolves(current=>current.map(row=>row.id===previousSolve.id?previousSolve:row));
       setError("Không cập nhật được mức phạt: "+(updateError instanceof Error?updateError.message:"Lỗi kết nối"));
+      setNotice("");
     }finally{
       setPenaltyBusy(false);
     }
@@ -640,9 +641,9 @@ export default function AchievementsPage() {
               <div className="timer-last-solve-actions">
                 <span>Áp dụng cho lượt vừa giải</span>
                 <div className="penalty-selector" aria-label="Điều chỉnh kết quả lượt vừa giải">
-                  <button type="button" className={lastSavedSolve.penalty==="none"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("none");}} disabled={penaltyBusy}>OK</button>
-                  <button type="button" className={lastSavedSolve.penalty==="plus2"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("plus2");}} disabled={penaltyBusy}>+2</button>
-                  <button type="button" className={lastSavedSolve.penalty==="dnf"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("dnf");}} disabled={penaltyBusy}>DNF</button>
+                  <button type="button" aria-pressed={lastSavedSolve.penalty==="none"} title="Không áp dụng phạt" className={lastSavedSolve.penalty==="none"?"selected":""} onClick={event=>{event.preventDefault();event.stopPropagation();void updateLastSolvePenalty("none");}} disabled={penaltyBusy}>OK</button>
+                  <button type="button" aria-pressed={lastSavedSolve.penalty==="plus2"} title="Cộng 2 giây" className={lastSavedSolve.penalty==="plus2"?"selected":""} onClick={event=>{event.preventDefault();event.stopPropagation();void updateLastSolvePenalty("plus2");}} disabled={penaltyBusy}>+2</button>
+                  <button type="button" aria-pressed={lastSavedSolve.penalty==="dnf"} title="Đánh dấu lượt giải là DNF" className={lastSavedSolve.penalty==="dnf"?"selected":""} onClick={event=>{event.preventDefault();event.stopPropagation();void updateLastSolvePenalty("dnf");}} disabled={penaltyBusy}>{penaltyBusy?"…":"DNF"}</button>
                 </div>
               </div>
             </div>}
