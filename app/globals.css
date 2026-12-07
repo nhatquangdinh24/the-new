@@ -1300,9 +1300,10 @@
   height:auto;
   min-width:0;
 }
-.history-chart-point{cursor:help}
+.history-chart-point{cursor:pointer;outline:none}
 .history-chart-point circle{transition:r .12s ease,stroke-width .12s ease}
-.history-chart-point:hover circle{r:8;stroke:#ffffff;stroke-width:2.5}
+.history-chart-point:hover circle,.history-chart-point:focus circle{r:8;stroke:#ffffff;stroke-width:2.5}
+.history-chart-point:focus-visible circle{stroke:#53d889;stroke-width:3}
 .timer-last-solve,.timer-last-solve-actions,.timer-last-solve-actions .penalty-selector{
   position:relative;
   z-index:2;
