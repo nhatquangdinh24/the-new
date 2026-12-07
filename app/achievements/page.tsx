@@ -397,12 +397,12 @@ export default function AchievementsPage() {
     setSolves(current=>current.map(row=>row.id===revisedSolve.id?revisedSolve:row));
     setPenaltyBusy(true);setError("");setNotice("");
     try{
-      const {data:updated,error:updateError}=await supabase.rpc("update_solve_penalty",{
+      const {data:updated,error:updateError}=await supabase.rpc("set_solve_penalty_v2",{
         p_solve_id:previousSolve.id,
         p_penalty:nextPenalty,
       });
       if(updateError)throw updateError;
-      if(updated!==true)throw new Error("Máy chủ không xác nhận đã cập nhật lượt giải.");
+      if(updated!==nextPenalty)throw new Error("Máy chủ không xác nhận đúng mức phạt đã chọn (nhận được: "+String(updated)+").");
       setNotice(nextPenalty==="none"?"Đã cập nhật lượt giải về OK.":nextPenalty==="plus2"?"Đã áp dụng +2 giây cho lượt vừa giải.":"Đã đánh dấu lượt vừa giải là DNF.");
       const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
       if(!boardError)setRanking((board??[]) as Ranking[]);
@@ -464,7 +464,7 @@ export default function AchievementsPage() {
     holdTimeoutRef.current=window.setTimeout(()=>{
       holdArmedRef.current=true;
       setHoldVisual("armed");
-    },1500);
+    },1000);
   }
   function cancelTimerHold(){
     if(holdTimeoutRef.current!==null)window.clearTimeout(holdTimeoutRef.current);
@@ -590,7 +590,7 @@ export default function AchievementsPage() {
               onPointerCancel={()=>{pointerHoldRef.current=false;cancelTimerHold();}}
               onContextMenu={event=>event.preventDefault()}
               role="button"
-              aria-label={timerMode==="running"?"Chạm để dừng đồng hồ":"Giữ 1,5 giây rồi thả để bắt đầu đồng hồ"}
+              aria-label={timerMode==="running"?"Chạm để dừng đồng hồ":"Giữ 1 giây rồi thả để bắt đầu đồng hồ"}
             >
               {timerMode==="inspection"?
                 <div className={"inspection-countdown"+(inspectionElapsedMs>=17000?" dnf":inspectionElapsedMs>=15000?" plus2":"")}>
@@ -600,7 +600,7 @@ export default function AchievementsPage() {
                 </div>:
                 <div className="timer-digits">{formatClock(elapsedMs)}</div>}
               {timerMode!=="running"&&timerMode!=="stopped"&&holdVisual!=="idle"&&
-                <div className="timer-hold-status">{holdVisual==="armed"?"ĐÃ SẴN SÀNG · THẢ TAY ĐỂ BẮT ĐẦU":"GIỮ 1,5 GIÂY ĐỂ SẴN SÀNG"}</div>}
+                <div className="timer-hold-status">{holdVisual==="armed"?"ĐÃ SẴN SÀNG · THẢ TAY ĐỂ BẮT ĐẦU":"GIỮ 1 GIÂY ĐỂ SẴN SÀNG"}</div>}
             </div>
             <div className="timer-controls">
               {timerMode==="running"?
@@ -636,6 +636,7 @@ export default function AchievementsPage() {
               <div className="timer-last-solve-result">
                 <small>LƯỢT VỪA GHI NHẬN · {puzzleLabel(lastSavedSolve.puzzle_type).toUpperCase()}</small>
                 <strong>{lastSavedSolve.penalty==="dnf"?"DNF":formatTime(effectiveTime(lastSavedSolve))}</strong>
+                {lastSavedSolve.penalty==="plus2"&&<span className="solve-penalty-badge">+2</span>}
                 <span>{new Date(lastSavedSolve.solved_at).toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · Đã lưu tự động</span>
               </div>
               <div className="timer-last-solve-actions">
@@ -698,7 +699,7 @@ export default function AchievementsPage() {
                 <button type="button" className="achievement-recent-open" onClick={()=>setSelectedSolve(row)}>
                   <span className="achievement-recent-index">{historySolves.length-index}</span>
                   <span className="achievement-recent-main"><strong>{puzzleLabel(row.puzzle_type)}</strong><small>{new Date(row.solved_at).toLocaleString("vi-VN")} · {row.note?.trim()||"Không có ghi chú"}</small></span>
-                  <strong className="achievement-recent-time">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</strong>
+                  <span className="achievement-recent-result"><strong className="achievement-recent-time">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</strong>{row.penalty==="plus2"&&<small className="solve-penalty-badge">+2</small>}</span>
                   <span className="achievement-recent-detail">Chi tiết →</span>
                 </button>
                 <button type="button" className="achievement-recent-delete" title="Xóa thành tích này" aria-label={"Xóa thành tích "+(index+1)} onClick={()=>void deleteSolve(row)} disabled={busy}><Trash2 size={16}/></button>
@@ -722,7 +723,7 @@ export default function AchievementsPage() {
                   <article className="panel achievement-stat"><small>BEST AO5 · 3×3</small><strong>{formatTime(selectedAllMemberBestAo5)}</strong><span>Kỷ lục trung bình 5 lượt</span></article>
                 </div>
                 <div className="achievement-panel-title"><strong>Lịch sử của {selectedAllMember.memberName}</strong><span className="club-count">{selectedAllMemberRows.length} lượt giải</span></div>
-                <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{selectedAllMemberRows.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?"+2":row.penalty==="dnf"?"DNF":"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem chi tiết</button></td></tr>)}</tbody></table></div>
+                <div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thời gian</th><th>Loại Rubik</th><th>Kết quả</th><th>Phạt</th><th>Chi tiết</th></tr></thead><tbody>{selectedAllMemberRows.map(row=><tr key={row.id}><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td>{puzzleLabel(row.puzzle_type)}</td><td className="time-cell">{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{row.penalty==="plus2"?<span className="solve-penalty-badge">+2</span>:row.penalty==="dnf"?<span className="solve-penalty-badge dnf">DNF</span>:"—"}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve(row)}>Xem chi tiết</button></td></tr>)}</tbody></table></div>
               </div>:
               <div className="all-history-member-grid">{allMembers.map(member=>{
                 const memberThreeByThree=member.rows.filter(row=>row.puzzle_type==="3x3");
