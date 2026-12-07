@@ -629,9 +629,9 @@ export default function AchievementsPage() {
               <div className="timer-last-solve-actions">
                 <span>Áp dụng cho lượt vừa giải</span>
                 <div className="penalty-selector" aria-label="Điều chỉnh kết quả lượt vừa giải">
-                  <button type="button" className={lastSavedSolve.penalty==="none"?"selected":""} onClick={()=>void updateLastSolvePenalty("none")} disabled={penaltyBusy}>OK</button>
-                  <button type="button" className={lastSavedSolve.penalty==="plus2"?"selected":""} onClick={()=>void updateLastSolvePenalty("plus2")} disabled={penaltyBusy}>+2</button>
-                  <button type="button" className={lastSavedSolve.penalty==="dnf"?"selected":""} onClick={()=>void updateLastSolvePenalty("dnf")} disabled={penaltyBusy}>DNF</button>
+                  <button type="button" className={lastSavedSolve.penalty==="none"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("none");}} disabled={penaltyBusy}>OK</button>
+                  <button type="button" className={lastSavedSolve.penalty==="plus2"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("plus2");}} disabled={penaltyBusy}>+2</button>
+                  <button type="button" className={lastSavedSolve.penalty==="dnf"?"selected":""} onClick={event=>{event.stopPropagation();void updateLastSolvePenalty("dnf");}} disabled={penaltyBusy}>DNF</button>
                 </div>
               </div>
             </div>}
