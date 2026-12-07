@@ -1476,3 +1476,26 @@
   .achievement-chart-panel .history-chart-point circle:first-of-type{r:15}
   .achievement-chart-panel .history-chart-point circle:last-of-type{r:6}
 }
+
+
+/* Preserve chart geometry: width follows the measured panel, height follows the SVG aspect ratio. */
+.achievement-chart-panel .line-chart-scroll{
+  width:100%;
+  min-width:0;
+  overflow:hidden!important;
+  padding:12px 2px 16px;
+}
+.achievement-chart-panel .line-history-chart{
+  display:block;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  height:auto!important;
+  aspect-ratio:auto;
+}
+@media(max-width:760px){
+  .achievement-chart-panel .line-chart-scroll{padding:8px 0 12px}
+  .achievement-chart-panel .line-history-chart{height:auto!important}
+  .achievement-chart-panel .history-chart-point circle:first-of-type{r:15}
+  .achievement-chart-panel .history-chart-point circle:last-of-type{r:6}
+}
