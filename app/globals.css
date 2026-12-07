@@ -1373,3 +1373,74 @@
   dominant-baseline:middle;
   pointer-events:none;
 }
+
+
+/* Bulk selection controls for solve history. */
+.bulk-solve-toolbar{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:12px;
+  margin:12px 0;
+  padding:10px 12px;
+  border:1px solid #344258;
+  border-radius:10px;
+  background:#111b2b;
+  color:#aebdd2;
+  font-size:12px;
+}
+.bulk-solve-toolbar label,.achievement-recent-select{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  cursor:pointer;
+}
+.bulk-solve-toolbar input,.achievement-recent-select input{
+  width:16px;
+  height:16px;
+  accent-color:#8daaff;
+  cursor:pointer;
+}
+.bulk-solve-toolbar span{margin-left:auto}
+.bulk-delete-button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  min-height:36px;
+  padding:7px 11px;
+  border:1px solid #a94d5a;
+  border-radius:8px;
+  background:#48252e;
+  color:#ffc1c7;
+  font-weight:800;
+  cursor:pointer;
+}
+.bulk-delete-button:disabled{opacity:.4;cursor:not-allowed}
+.achievement-recent-row{
+  grid-template-columns:38px minmax(0,1fr) 48px;
+}
+.achievement-recent-select{
+  grid-column:1;
+  grid-row:1;
+  min-height:100%;
+  background:#111b2b;
+  border-right:1px solid #354258;
+}
+.achievement-recent-open{
+  grid-column:2;
+  grid-row:1;
+}
+.achievement-recent-delete{
+  grid-column:3;
+  grid-row:1;
+}
+@media(max-width:760px){
+  .bulk-solve-toolbar{gap:8px;padding:9px}
+  .bulk-solve-toolbar span{margin-left:0}
+  .bulk-delete-button{margin-left:auto}
+  .achievement-recent-row{grid-template-columns:34px minmax(0,1fr) 42px}
+  .achievement-recent-open{grid-template-columns:25px minmax(0,1fr) auto;gap:7px;padding:10px 8px}
+  .achievement-recent-detail{display:none}
+}
