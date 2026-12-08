@@ -260,16 +260,14 @@ export default function Home(){
           <div className="cube-turn-controls" aria-label="Điều khiển xoay từng mặt Rubik">
             {(["U","D","L","R","F","B"] as const).map(face=><div className="cube-turn-pair" key={face}>
               <strong>{({U:"U · Trên",D:"D · Dưới",L:"L · Trái",R:"R · Phải",F:"F · Trước",B:"B · Sau"} as Record<CubeFace,string>)[face]}</strong>
-              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>↻</button>
-              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>↺</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>{face==="R"||face==="L"?"↑":"↻"}</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>{face==="R"||face==="L"?"↓":"↺"}</button>
             </div>)}
           </div>
-          <p className="cube-face-legend">Quy ước: U = mặt trên (trắng) · D = mặt dưới (vàng) · F = mặt trước (xanh dương) · B = mặt sau (xanh lá) · R = mặt phải (cam) · L = mặt trái (đỏ). ↻ xoay thuận, ↺ xoay ngược khi nhìn thẳng vào mặt đó.</p>
           <div className="cube-action-row">
             <button className="secondary scramble" disabled={cubeBusy} onClick={scrambleHomepageCube}><Shuffle size={17}/> Xáo trộn</button>
             <button className="primary scramble cube-solve-button" disabled={cubeBusy||cubeMoveHistory.length===0} onClick={solveHomepageCube}><RotateCcw size={17}/> Giải tự động</button>
           </div>
-          <small className="cube-solution-hint">{cubeBusy?"Đang xoay các mặt...":cubeMoveHistory.length?cubeMoveHistory.length+" bước đang lưu · máy sẽ hoàn tác toàn bộ khi bấm Giải tự động":"Bấm trực tiếp lên mặt Rubik để xoay · Shift+bấm để xoay ngược"}</small>
         </div>
       </section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
