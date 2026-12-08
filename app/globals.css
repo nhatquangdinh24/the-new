@@ -1499,3 +1499,23 @@
   .achievement-chart-panel .history-chart-point circle:first-of-type{r:15}
   .achievement-chart-panel .history-chart-point circle:last-of-type{r:6}
 }
+
+
+/* Interactive Rubik face controls */
+.cube-turn-controls{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;width:min(620px,calc(100% - 32px));margin:18px auto 12px}
+.cube-turn-pair{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;border:1px solid #35435c;border-radius:13px;background:#141c2a;align-items:center}
+.cube-turn-pair strong{grid-column:1/-1;text-align:center;color:#b9cafa;font-size:12px;letter-spacing:1px}
+.cube-turn-pair button{height:34px;min-width:0;border:1px solid #3c4d6b;border-radius:9px;background:#202b40;color:#e4ebfb;font-size:20px;line-height:1;cursor:pointer}
+.cube-turn-pair button:hover:not(:disabled){background:#304363;border-color:#7899f2}
+.cube-turn-pair button:disabled{opacity:.45;cursor:wait}
+.cube-action-row{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px auto 0}
+.cube-action-row .scramble{margin:0}
+.cube-solve-button:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.cube-solution-hint{display:block;margin:12px auto 0;color:#9eacc5;text-align:center;font-size:12px;line-height:1.5}
+@media(max-width:760px){
+ .cube-turn-controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:15px}
+ .cube-turn-pair{padding:6px}
+ .cube-turn-pair button{height:38px}
+ .cube-action-row{gap:8px}
+ .cube-action-row .scramble{min-width:0;flex:1;padding:12px 14px;font-size:13px}
+}
