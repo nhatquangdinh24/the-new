@@ -15,7 +15,7 @@ const methods = [
 type CubeFace = "U" | "D" | "F" | "B" | "R" | "L";
 type CubeAxis = "x" | "y" | "z";
 type Cubie = { id:string; x:number; y:number; z:number; stickers:Partial<Record<CubeFace,string>> };
-type CubeSequence = { id:number; moves:string[]; resetToSolved?:boolean };
+type CubeSequence = { id:number; moves:string[] };
 const solvedFaceColors:Record<CubeFace,string> = {
   U:"#f8fafc", D:"#facc15", F:"#2563eb", B:"#16a34a", R:"#f97316", L:"#dc2626"
 };
@@ -113,7 +113,6 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
       if(cancelled)return;
       if(cursor>=sequence.moves.length){
         setActiveMove(null);
-        if(sequence.resetToSolved)setPieces(createSolvedCubies());
         onAnimationChange(false);
         return;
       }
@@ -238,7 +237,7 @@ export default function Home(){
     if(cubeBusy||cubeMoveHistory.length===0)return;
     const solution=cubeMoveHistory.slice().reverse().map(inverseCubeMove);
     setCubeMoveHistory([]);
-    setCubeSequence({id:++cubeSequenceId.current,moves:solution,resetToSolved:true});
+    setCubeSequence({id:++cubeSequenceId.current,moves:solution});
   }
   return <main>
     {page==="Trang chủ" ? <>
