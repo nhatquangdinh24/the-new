@@ -34,14 +34,14 @@ Deno.serve(async (request: Request) => {
     return json(401, { error: "Bạn cần đăng nhập lại." }, origin);
   }
 
-  let body: { action?: string; userId?: string };
+  let body: { action?: "delete-user" | "approve-user"; userId?: string };
   try {
     body = await request.json();
   } catch {
     return json(400, { error: "Dữ liệu yêu cầu không hợp lệ." }, origin);
   }
 
-  if (body.action !== "delete-user" || typeof body.userId !== "string") {
+  if ((body.action !== "delete-user" && body.action !== "approve-user") || typeof body.userId !== "string") {
     return json(400, { error: "Thao tác không được hỗ trợ." }, origin);
   }
 
@@ -70,7 +70,33 @@ Deno.serve(async (request: Request) => {
     .eq("role_id", "leader")
     .maybeSingle();
 
-  if (actorError || !actorRole) return json(403, { error: "Chỉ Leader mới có quyền xóa tài khoản." }, origin);
+  if (actorError || !actorRole) return json(403, { error: "Chỉ Leader mới có quyền quản lý trạng thái tài khoản." }, origin);
+
+  if (body.action === "approve-user") {
+    const { data: target, error: targetError } = await admin
+      .from("profiles")
+      .select("id,username")
+      .eq("id", body.userId)
+      .maybeSingle();
+    if (targetError) return json(500, { error: "Không thể kiểm tra tài khoản cần phê duyệt." }, origin);
+    if (!target) return json(404, { error: "Không tìm thấy tài khoản cần phê duyệt." }, origin);
+
+    const { error: roleError } = await admin
+      .from("profile_roles")
+      .delete()
+      .eq("profile_id", body.userId)
+      .eq("role_id", "unclassified");
+    if (roleError) return json(500, { error: "Không thể cập nhật thẻ phân loại của tài khoản." }, origin);
+
+    const { error: approveError } = await admin
+      .from("profiles")
+      .update({ status: "approved", updated_at: new Date().toISOString() })
+      .eq("id", body.userId);
+    if (approveError) return json(500, { error: "Không thể cập nhật trạng thái phê duyệt." }, origin);
+
+    return json(200, { success: true }, origin);
+  }
+
   if (body.userId === authResult.user.id) return json(400, { error: "Không thể tự xóa tài khoản Leader đang đăng nhập." }, origin);
 
   const { data: targetRole } = await admin
