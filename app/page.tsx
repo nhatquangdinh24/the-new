@@ -260,8 +260,9 @@ export default function Home(){
           <div className="cube-turn-controls" aria-label="Điều khiển xoay từng mặt Rubik">
             {(["U","D","L","R","F","B"] as const).map(face=><div className="cube-turn-pair" key={face}>
               <strong>{({U:"U · Trên",D:"D · Dưới",L:"L · Trái",R:"R · Phải",F:"F · Trước",B:"B · Sau"} as Record<CubeFace,string>)[face]}</strong>
-              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>{face==="R"||face==="L"?"↑":"↻"}</button>
-              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>{face==="R"||face==="L"?"↓":"↺"}</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>{face}</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>{face}'</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"2")} aria-label={"Xoay mặt "+face+" 180 độ"}>{face}2</button>
             </div>)}
           </div>
           <div className="cube-action-row">
