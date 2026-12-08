@@ -306,17 +306,28 @@ export default function AccountPage() {
   }
 
   async function approveMember(member: Member) {
+    if (!isLeader || busy) return;
     setBusy(true); setError(""); setNotice("");
-    const { data, error: approveError } = await supabase.functions.invoke("leader-admin", {
-      body: { action: "approve-user", userId: member.id },
-    });
-    if (approveError || !data?.success) setError(data?.error || approveError?.message || "Không thể phê duyệt tài khoản.");
-    else {
+    try {
+      const { data: approved, error: approveError } = await supabase.rpc("approve_member", {
+        p_member_id: member.id,
+      });
+      if (approveError) {
+        setError("Phê duyệt thất bại: " + approveError.message);
+        return;
+      }
+      if (approved !== true) {
+        setError("Không tìm thấy tài khoản cần phê duyệt hoặc tài khoản đã thay đổi.");
+        return;
+      }
       await recordActivity("member_approved", "profile", member.id, { member_username: member.username });
-      setNotice("Đã phê duyệt @" + member.username + ".");
+      setNotice("Đã phê duyệt @" + member.username + ". Thành viên có thể truy cập các chức năng dành cho tài khoản đã duyệt.");
       await loadAccount(userId, email);
+    } catch (failure) {
+      setError("Không thể hoàn tất phê duyệt: " + (failure instanceof Error ? failure.message : String(failure)));
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
 
   async function suspendMember(member: Member) {
