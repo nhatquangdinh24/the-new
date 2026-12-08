@@ -307,11 +307,10 @@ export default function AccountPage() {
 
   async function approveMember(member: Member) {
     setBusy(true); setError(""); setNotice("");
-    const { data: approved, error: approveError } = await supabase.rpc("approve_member", {
-      p_member_id: member.id,
+    const { data, error: approveError } = await supabase.functions.invoke("leader-admin", {
+      body: { action: "approve-user", userId: member.id },
     });
-    if (approveError) setError("Không thể phê duyệt tài khoản: " + approveError.message);
-    else if (approved !== true) setError("Không tìm thấy tài khoản cần phê duyệt.");
+    if (approveError || !data?.success) setError(data?.error || approveError?.message || "Không thể phê duyệt tài khoản.");
     else {
       await recordActivity("member_approved", "profile", member.id, { member_username: member.username });
       setNotice("Đã phê duyệt @" + member.username + ".");
