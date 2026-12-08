@@ -306,10 +306,6 @@ export default function AccountPage() {
   }
 
   async function approveMember(member: Member) {
-    if (member.roleIds.every(id => id === "unclassified")) {
-      setError("Hãy cấp ít nhất một thẻ chức vụ trước khi phê duyệt thành viên.");
-      return;
-    }
     setBusy(true); setError("");
     const { error: updateError } = await supabase.from("profiles").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", member.id);
     if (updateError) setError(updateError.message);
@@ -601,7 +597,7 @@ export default function AccountPage() {
                   <div className="account-editor-row"><strong>Gen được phân công</strong><div className="account-role-chips">{member.genIds.map(id => { const gen = allGens.find(item => item.id === id); return <span className="account-role-chip" key={id}>{gen?.name ?? "Gen"} · Gen {gen?.generation_number ?? ""}{gen?.is_archived?" · Đã lưu trữ":""}{member.id !== userId && <button title="Thu hồi Gen" onClick={() => void removeGen(member,id)} disabled={busy}><X size={12}/></button>}</span>; })}</div></div>
                   <div className="account-inline-tools"><select value={genToAdd} onChange={event => setGenToAdd(event.target.value)}><option value="">Chọn Gen để phân công...</option>{allGens.filter(gen => !gen.is_archived && !member.genIds.includes(gen.id)).map(gen => <option key={gen.id} value={gen.id}>{gen.name} · Gen {gen.generation_number}</option>)}</select><button className="secondary" onClick={() => void addGen(member)} disabled={busy || !genToAdd}><Plus size={15}/> Gán Gen</button></div>
                   <div className="account-actions">
-                    {member.status !== "approved" && <button className="primary" onClick={() => void approveMember(member)} disabled={busy || member.roleIds.every(id => id === "unclassified")}><CheckCircle2 size={15}/> Phê duyệt tài khoản</button>}
+                    {member.status !== "approved" && <button className="primary" onClick={() => void approveMember(member)} disabled={busy}><CheckCircle2 size={15}/> Phê duyệt tài khoản</button>}
                     {member.id !== userId && <button className="secondary" onClick={() => void suspendMember(member)} disabled={busy}>{member.status === "suspended" ? "Mở khóa" : "Tạm khóa"}</button>}
                     {member.id !== userId && !member.roleIds.includes("leader") && <button className="account-danger" onClick={() => void deleteMember(member)} disabled={busy}><Trash2 size={15}/> Xóa tài khoản</button>}
                   </div>
