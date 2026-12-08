@@ -529,7 +529,7 @@ export default function AchievementsPage() {
     setSelectedSolveIds([]);
     if(failure)setError("Đã xóa "+deletedCount+"/"+selected.length+" lượt. Lỗi: "+failure);
     else setNotice("Đã xóa thành công "+deletedCount+" lượt giải.");
-    await loadData(userId);
+    await loadData(userId,canViewPersonal);
     if(tab==="all")await loadFullHistory();
     setBusy(false);
   }
