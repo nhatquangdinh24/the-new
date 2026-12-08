@@ -306,11 +306,13 @@ export default function AccountPage() {
   }
 
   async function approveMember(member: Member) {
-    setBusy(true); setError("");
-    const { error: updateError } = await supabase.from("profiles").update({ status: "approved", updated_at: new Date().toISOString() }).eq("id", member.id);
-    if (updateError) setError(updateError.message);
+    setBusy(true); setError(""); setNotice("");
+    const { data: approved, error: approveError } = await supabase.rpc("approve_member", {
+      p_member_id: member.id,
+    });
+    if (approveError) setError("Không thể phê duyệt tài khoản: " + approveError.message);
+    else if (approved !== true) setError("Không tìm thấy tài khoản cần phê duyệt.");
     else {
-      await supabase.from("profile_roles").delete().eq("profile_id", member.id).eq("role_id", "unclassified");
       await recordActivity("member_approved", "profile", member.id, { member_username: member.username });
       setNotice("Đã phê duyệt @" + member.username + ".");
       await loadAccount(userId, email);
