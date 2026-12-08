@@ -1519,3 +1519,9 @@
  .cube-action-row{gap:8px}
  .cube-action-row .scramble{min-width:0;flex:1;padding:12px 14px;font-size:13px}
 }
+
+/* Stack the new face controls beneath the cube rotation pad */
+.cube-controls{flex-direction:column;gap:10px}
+.cube-controls .cube-turn-controls{flex:0 1 auto}
+.cube-controls .cube-action-row{width:min(440px,calc(100% - 32px))}
+.cube-controls .cube-solution-hint{padding:0 16px}
