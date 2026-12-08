@@ -178,6 +178,7 @@ export default function AchievementsPage() {
   const [busy,setBusy]=useState(false);
   const [userId,setUserId]=useState("");
   const [roleIds,setRoleIds]=useState<string[]>([]);
+  const [isApprovedMember,setIsApprovedMember]=useState(false);
   const [solves,setSolves]=useState<Solve[]>([]);
   const [ranking,setRanking]=useState<Ranking[]>([]);
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
@@ -222,7 +223,7 @@ export default function AchievementsPage() {
     return ()=>observer.disconnect();
   },[]);
 
-  const allowed=roleIds.some(id=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(id));
+  const allowed=isApprovedMember;
   const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
   const threeByThreeSolves=useMemo(()=>solves.filter(solve=>solve.puzzle_type==="3x3"),[solves]);
   const historySolves=solves.filter(solve=>solve.puzzle_type===historyType);
@@ -294,11 +295,8 @@ export default function AchievementsPage() {
   const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
   const inspectionPenalty=inspectionElapsedMs>=17000?"dnf":inspectionElapsedMs>=15000?"plus2":"none";
 
-  const loadData=useCallback(async(id:string,roles:string[])=>{
+  const loadData=useCallback(async(id:string)=>{
     setLoading(true);setError("");
-    if(!roles.some(role=>["leader","speedcuber","head-speedcuber","solving-guide","head-solving-guide"].includes(role))){
-      setSolves([]);setRanking([]);setLoading(false);return;
-    }
     let ownRows:Solve[]=[];
     const {data:historyRows,error:historyError}=await supabase.rpc("get_my_solve_history");
     if(historyError){
@@ -330,11 +328,20 @@ export default function AchievementsPage() {
       const user=data.session?.user;
       if(!user){setLoading(false);return;}
       setUserId(user.id);
-      const {data:roles}=await supabase.from("profile_roles").select("role_id").eq("profile_id",user.id);
+      const [{data:roles},{data:profile}] = await Promise.all([
+        supabase.from("profile_roles").select("role_id").eq("profile_id",user.id),
+        supabase.from("profiles").select("status").eq("id",user.id).maybeSingle(),
+      ]);
       if(!active)return;
       const ids=(roles??[]).map(row=>row.role_id);
       setRoleIds(ids);
-      await loadData(user.id,ids);
+      const approved=profile?.status==="approved";
+      setIsApprovedMember(approved);
+      if(!approved){
+        setSolves([]);setRanking([]);setLoading(false);
+        return;
+      }
+      await loadData(user.id);
     });
     return()=>{active=false;};
   },[supabase,loadData]);
@@ -414,7 +421,7 @@ export default function AchievementsPage() {
         setLastSavedSolve(savedSolve);
         setNotice("Đã tự động ghi nhận lượt "+puzzleLabel(puzzleType)+". Chọn OK, +2 hoặc DNF bên dưới để áp dụng cho chính lượt vừa giải.");
         setHistoryType(puzzleType);
-        await loadData(userId,roleIds);
+        await loadData(userId);
         resetTimer();setScramble(makeScramble(puzzleType));
       }
     }catch(saveError){
@@ -488,7 +495,7 @@ export default function AchievementsPage() {
     else{
       setSelectedSolve(null);
       setNotice("Đã xóa thành tích. Lịch sử, biểu đồ và bảng xếp hạng đã được cập nhật.");
-      await loadData(userId,roleIds);
+      await loadData(userId);
       if(tab==="all")await loadFullHistory();
     }
     setBusy(false);
@@ -516,7 +523,7 @@ export default function AchievementsPage() {
     setSelectedSolveIds([]);
     if(failure)setError("Đã xóa "+deletedCount+"/"+selected.length+" lượt. Lỗi: "+failure);
     else setNotice("Đã xóa thành công "+deletedCount+" lượt giải.");
-    await loadData(userId,roleIds);
+    await loadData(userId);
     if(tab==="all")await loadFullHistory();
     setBusy(false);
   }
@@ -631,8 +638,8 @@ export default function AchievementsPage() {
           <h1>Thành tích &amp; Bảng xếp hạng</h1>
           <p>Mỗi loại Rubik có đồng hồ, scramble và lịch sử riêng. PB, Ao5, Ao12 và bảng xếp hạng chỉ tính lượt 3×3; màu Sub phản ánh Ao5 của 5 lượt 3×3 gần nhất.</p>
         </header>
-        {!userId ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Đăng nhập để theo dõi thành tích</h2><p>Thành tích cá nhân và bảng xếp hạng dành cho thành viên đã được cấp quyền phù hợp.</p><Link className="primary" href="/login">Đăng nhập</Link></section> :
-        !allowed ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Chưa được cấp quyền xem thành tích</h2><p>Leader cần cấp thẻ Speedcuber hoặc vai trò chuyên môn phù hợp trong mục Tài khoản.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section> :
+        {!userId ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Đăng nhập để theo dõi thành tích</h2><p>Đăng nhập bằng tài khoản thành viên đã được phê duyệt để theo dõi và ghi nhận thành tích.</p><Link className="primary" href="/login">Đăng nhập</Link></section> :
+        !allowed ? <section className="panel achievements-empty"><Trophy size={32}/><h2>Tài khoản chưa được phê duyệt</h2><p>Tài khoản cần được Leader phê duyệt trước khi sử dụng đồng hồ, xem lịch sử và bảng xếp hạng.</p><Link className="secondary" href="/account">Mở Tài khoản</Link></section> :
         <>
           {error&&<div className="auth-error">{error}</div>}
           {notice&&<div className="auth-success"><CheckCircle2 size={17}/>{notice}</div>}
