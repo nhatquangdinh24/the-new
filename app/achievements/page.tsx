@@ -181,6 +181,7 @@ export default function AchievementsPage() {
   const [isApprovedMember,setIsApprovedMember]=useState(false);
   const [solves,setSolves]=useState<Solve[]>([]);
   const [ranking,setRanking]=useState<Ranking[]>([]);
+  const [recentHistory,setRecentHistory]=useState<HistoryRow[]>([]);
   const [allHistory,setAllHistory]=useState<HistoryRow[]>([]);
   const [selectedAllMemberId,setSelectedAllMemberId]=useState<string|null>(null);
   const [selectedSolve,setSelectedSolve]=useState<SolveDetail|null>(null);
@@ -317,6 +318,29 @@ export default function AchievementsPage() {
     const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
     if(boardError)setError(boardError.message);
     setRanking((board??[]) as Ranking[]);
+    const {data:recentRows,error:recentError}=await supabase.from("solves")
+      .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
+      .order("solved_at",{ascending:false}).order("id",{ascending:false}).limit(1000);
+    if(recentError){
+      setError("Không tải được 5 lượt gần nhất của thành viên: "+recentError.message);
+      setRecentHistory([]);
+    }else{
+      const recentIds=Array.from(new Set((recentRows??[]).map(row=>row.profile_id)));
+      const {data:recentProfiles}=recentIds.length
+        ?await supabase.from("profiles").select("id,username,display_name").in("id",recentIds)
+        :{data:[]};
+      const recentLookup=new Map((recentProfiles??[]).map(profile=>[profile.id,{name:profile.display_name,username:profile.username}]));
+      const counts=new Map<string,number>();
+      const visibleRecent:HistoryRow[]=[];
+      for(const row of (recentRows??[]) as Solve[]){
+        const count=counts.get(row.profile_id)??0;
+        if(count>=5)continue;
+        counts.set(row.profile_id,count+1);
+        const member=recentLookup.get(row.profile_id);
+        visibleRecent.push({...row,memberName:member?.name??"Thành viên",username:member?.username??""});
+      }
+      setRecentHistory(visibleRecent);
+    }
     const {data:prefs,error:prefsError}=await supabase.from("solve_preferences")
       .select("inspection_enabled,inspection_auto_penalty").eq("profile_id",id).maybeSingle();
     if(prefsError)setError(prefsError.message);
@@ -835,6 +859,7 @@ export default function AchievementsPage() {
             <div className="achievement-panel-title"><div><span className="leadership-label">COMMUNITY RANKING · 3×3 ONLY</span><h2>Bảng xếp hạng Speedcuber</h2><p className="muted">Chỉ lượt 3×3 được tính. Thứ hạng và màu Sub đều được xác định theo Ao5 của 5 lượt 3×3 gần nhất (Ao5 thấp hơn xếp trên). Lượt +2 đã cộng phạt; DNF được xử lý theo quy tắc Ao5. Trung bình tất cả lượt, Ao12 và PB chỉ hiển thị để tham khảo.</p><div className="ranking-sub-legend"><span className="sub-10">● Sub 10</span><span className="sub-15">● Sub 15</span><span className="sub-20">● Sub 20</span><span className="sub-25">● Sub 25</span><span className="sub-30">● Sub 30</span><span className="sub-30-plus">● 30s+</span></div></div><span className="club-count">{sortedRanking.length} thành viên</span></div>
             {sortedRanking.length===0?<div className="achievement-chart-empty">Chưa có lượt giải 3×3 nào được ghi nhận. Bảng xếp hạng sẽ tự cập nhật khi thành viên lưu kết quả đầu tiên.</div>:
               <div className="achievement-table-wrap"><table className="achievement-table ranking-table"><thead><tr><th>#</th><th>Thành viên</th><th>Gen</th><th>Số lượt 3×3</th><th>Trung bình tất cả</th><th>Ao5 hiện tại · Xếp hạng</th><th>Ao12 hiện tại</th><th>PB</th><th>Sub</th></tr></thead><tbody>{sortedRanking.map((row,index)=><tr key={row.profile_id}><td><span className={"rank-number rank-"+(index+1)}>{index+1}</span></td><td><strong className={"ranking-member-name "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{row.display_name}</strong><small>@{row.username}</small></td><td>{row.gen_names||"—"}</td><td>{row.solve_count}</td><td className="time-cell"><strong style={{color:speedBandColor(row.current_ao5_ms)}}>{formatTime(row.average_solve_ms)}</strong></td><td className="time-cell">{formatTime(row.current_ao5_ms)}</td><td>{formatTime(row.current_ao12_ms)}</td><td>{formatTime(row.personal_best_ms)}</td><td><span className={"speed-band "+speedBandClass(row.current_ao5_ms)} style={{color:speedBandColor(row.current_ao5_ms)}}>{speedBand(row.current_ao5_ms)}</span></td></tr>)}</tbody></table></div>}
+            {recentHistory.length>0&&<div className="recent-solves-panel"><div className="achievement-panel-title"><div><h3>5 lượt giải gần nhất của mỗi thành viên</h3><p className="muted">Chỉ hiển thị tối đa 5 lượt mới nhất/người.</p></div></div><div className="achievement-table-wrap"><table className="achievement-table"><thead><tr><th>Thành viên</th><th>Loại Rubik</th><th>Kết quả</th><th>Ngày giờ</th><th></th></tr></thead><tbody>{recentHistory.map(row=><tr key={row.id}><td><strong>{row.memberName}</strong><small>@{row.username}</small></td><td>{puzzleLabel(row.puzzle_type)}</td><td>{row.penalty==="dnf"?"DNF":formatTime(effectiveTime(row))}</td><td>{new Date(row.solved_at).toLocaleString("vi-VN")}</td><td><button type="button" className="solve-view-link" onClick={()=>setSelectedSolve({...row,memberName:row.memberName,username:row.username})}>Xem</button></td></tr>)}</tbody></table></div></div>}
           </section>}
         </>}
       </div>
