@@ -99,7 +99,7 @@ function inverseCubeMove(move:string){
   if(move.endsWith("2"))return move;
   return move.endsWith("'")?move[0]:move[0]+"'";
 }
-function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void}) {
+function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void;onFaceTurn:(face:CubeFace,reverse:boolean)=>void}) {
   const [pieces,setPieces]=useState<Cubie[]>(createSolvedCubies);
   const [activeMove,setActiveMove]=useState<string|null>(null);
   const drag=useRef<{pointerId:number;x:number;y:number;startX:number;startY:number}|null>(null);
@@ -171,7 +171,13 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{
                 {facePlanes.map(plane=>{
                   const color=piece.stickers[plane.key];
                   const hasLogo=logoFace===plane.key;
-                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(hasLogo?" cubelet-face-logo":"")} style={{"--sticker-color":color??"#111720"} as React.CSSProperties}>
+                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(hasLogo?" cubelet-face-logo":"")}
+                    style={{"--sticker-color":color??"#111720"} as React.CSSProperties}
+                    role={color?"button":undefined}
+                    tabIndex={color?0:-1}
+                    aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
+                    onClick={color?(event)=>onFaceTurn(plane.key,event.shiftKey):undefined}
+                    onKeyDown={color?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onFaceTurn(plane.key,event.shiftKey);}}:undefined}>
                     {hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
                   </div>;
                 })}
@@ -236,7 +242,7 @@ export default function Home(){
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
         <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>router.push("/guide")}>Học cách giải</button></div>
-        <Cube rotation={cubeRotation} onRotationChange={setCubeRotation} sequence={cubeSequence} onAnimationChange={setCubeBusy}/>
+        <Cube rotation={cubeRotation} onRotationChange={setCubeRotation} sequence={cubeSequence} onAnimationChange={setCubeBusy} onFaceTurn={(face,reverse)=>turnHomepageCube(face+(reverse?"'":""))}/>
         <div className="cube-controls">
           <span className="cube-drag-hint">Kéo khối Rubik để xoay tự do · hoặc dùng nút điều hướng</span>
           <div className="cube-rotate-controls">
@@ -257,7 +263,7 @@ export default function Home(){
             <button className="secondary scramble" disabled={cubeBusy} onClick={scrambleHomepageCube}><Shuffle size={17}/> Xáo trộn</button>
             <button className="primary scramble cube-solve-button" disabled={cubeBusy||cubeMoveHistory.length===0} onClick={solveHomepageCube}><RotateCcw size={17}/> Giải tự động</button>
           </div>
-          <small className="cube-solution-hint">{cubeBusy?"Đang xoay các mặt...":cubeMoveHistory.length?cubeMoveHistory.length+" bước đang lưu · máy sẽ hoàn tác toàn bộ khi bấm Giải tự động":"Chọn các nút ↻ / ↺ để tự xoay từng mặt"}</small>
+          <small className="cube-solution-hint">{cubeBusy?"Đang xoay các mặt...":cubeMoveHistory.length?cubeMoveHistory.length+" bước đang lưu · máy sẽ hoàn tác toàn bộ khi bấm Giải tự động":"Bấm trực tiếp lên mặt Rubik để xoay · Shift+bấm để xoay ngược"}</small>
         </div>
       </section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
