@@ -265,7 +265,6 @@ export default function Home(){
             </div>)}
           </div>
           <p className="cube-face-legend">Quy ước: U = mặt trên (trắng) · D = mặt dưới (vàng) · F = mặt trước (xanh dương) · B = mặt sau (xanh lá) · R = mặt phải (cam) · L = mặt trái (đỏ). ↻ xoay thuận, ↺ xoay ngược khi nhìn thẳng vào mặt đó.</p>
-          </div>
           <div className="cube-action-row">
             <button className="secondary scramble" disabled={cubeBusy} onClick={scrambleHomepageCube}><Shuffle size={17}/> Xáo trộn</button>
             <button className="primary scramble cube-solve-button" disabled={cubeBusy||cubeMoveHistory.length===0} onClick={solveHomepageCube}><RotateCcw size={17}/> Giải tự động</button>
