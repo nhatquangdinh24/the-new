@@ -199,6 +199,8 @@ export default function Home(){
   const [cubeSequence,setCubeSequence]=useState<CubeSequence|null>(null);
   const [cubeBusy,setCubeBusy]=useState(false);
   const [cubeMoveHistory,setCubeMoveHistory]=useState<string[]>([]);
+  const cubeMoveHistoryRef=useRef<string[]>([]);
+  const cubeBusyRef=useRef(false);
   const cubeSequenceId=useRef(0);
   const [cubeRotation,setCubeRotation]=useState({x:-25,y:-38});
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
@@ -223,19 +225,22 @@ export default function Home(){
     return ()=>{active=false;};
   },[selectedStep]);
   function scrambleHomepageCube(){
-    if(cubeBusy)return;
+    if(cubeBusyRef.current)return;
     const moves=makeCubeScramble();
+    cubeMoveHistoryRef.current=moves.slice();
     setCubeMoveHistory(moves);
     setCubeSequence({id:++cubeSequenceId.current,moves});
   }
   function turnHomepageCube(move:string){
-    if(cubeBusy)return;
-    setCubeMoveHistory(current=>[...current,move]);
+    if(cubeBusyRef.current)return;
+    cubeMoveHistoryRef.current=[...cubeMoveHistoryRef.current,move];
+    setCubeMoveHistory(cubeMoveHistoryRef.current);
     setCubeSequence({id:++cubeSequenceId.current,moves:[move]});
   }
   function solveHomepageCube(){
-    if(cubeBusy||cubeMoveHistory.length===0)return;
-    const solution=cubeMoveHistory.slice().reverse().map(inverseCubeMove);
+    if(cubeBusyRef.current||cubeMoveHistoryRef.current.length===0)return;
+    const solution=cubeMoveHistoryRef.current.slice().reverse().map(inverseCubeMove);
+    cubeMoveHistoryRef.current=[];
     setCubeMoveHistory([]);
     setCubeSequence({id:++cubeSequenceId.current,moves:solution});
   }
@@ -246,7 +251,7 @@ export default function Home(){
         <h1>The <em>Scrambled</em></h1>
         <p>Câu lạc bộ Rubik của học sinh NTH. Nơi mỗi khối lập phương bị xáo<br className="desktop"/> trộn đều có lời giải — và mỗi lượt giải đều nhanh hơn lượt trước.</p>
         <div className="hero-actions"><button className="primary" onClick={()=>router.push("/login")}>Tham gia CLB <ArrowRight size={19}/></button><button className="secondary" onClick={()=>router.push("/guide")}>Học cách giải</button></div>
-        <Cube rotation={cubeRotation} onRotationChange={setCubeRotation} sequence={cubeSequence} onAnimationChange={setCubeBusy} onFaceTurn={(face,reverse)=>turnHomepageCube(face+(reverse?"'":""))}/>
+        <Cube rotation={cubeRotation} onRotationChange={setCubeRotation} sequence={cubeSequence} onAnimationChange={(active)=>{cubeBusyRef.current=active;setCubeBusy(active);}} onFaceTurn={(face,reverse)=>turnHomepageCube(face+(reverse?"'":""))}/>
         <div className="cube-controls">
           <span className="cube-drag-hint">Kéo khối Rubik để xoay tự do · hoặc dùng nút điều hướng</span>
           <div className="cube-rotate-controls">
