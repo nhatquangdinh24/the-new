@@ -186,10 +186,9 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange}:{rotation:{
 
 type FormulaPost = {method:string;step:string;title:string;algorithm:string;note?:string};
 export default function Home(){
-  const [cubeIsScrambled,setCubeIsScrambled]=useState(false);
   const [cubeSequence,setCubeSequence]=useState<CubeSequence|null>(null);
   const [cubeBusy,setCubeBusy]=useState(false);
-  const [lastCubeScramble,setLastCubeScramble]=useState<string[]>([]);
+  const [cubeMoveHistory,setCubeMoveHistory]=useState<string[]>([]);
   const cubeSequenceId=useRef(0);
   const [cubeRotation,setCubeRotation]=useState({x:-25,y:-38});
   const [selectedStep,setSelectedStep]=useState<{method:string;level:string;step:string}|null>(null);
@@ -214,16 +213,21 @@ export default function Home(){
     return ()=>{active=false;};
   },[selectedStep]);
   function scrambleHomepageCube(){
+    if(cubeBusy)return;
     const moves=makeCubeScramble();
-    setLastCubeScramble(moves);
-    setCubeIsScrambled(true);
+    setCubeMoveHistory(moves);
     setCubeSequence({id:++cubeSequenceId.current,moves});
   }
-  function restoreHomepageCube(){
-    if(lastCubeScramble.length===0)return;
-    setCubeIsScrambled(false);
-    setCubeSequence({id:++cubeSequenceId.current,moves:lastCubeScramble.slice().reverse().map(inverseCubeMove)});
-    setLastCubeScramble([]);
+  function turnHomepageCube(move:string){
+    if(cubeBusy)return;
+    setCubeMoveHistory(current=>[...current,move]);
+    setCubeSequence({id:++cubeSequenceId.current,moves:[move]});
+  }
+  function solveHomepageCube(){
+    if(cubeBusy||cubeMoveHistory.length===0)return;
+    const solution=cubeMoveHistory.slice().reverse().map(inverseCubeMove);
+    setCubeMoveHistory([]);
+    setCubeSequence({id:++cubeSequenceId.current,moves:solution});
   }
   return <main>
     {page==="Trang chủ" ? <>
@@ -242,7 +246,18 @@ export default function Home(){
             <button className="secondary cube-rotate-button" aria-label="Xoay sang phải" onClick={()=>setCubeRotation(value=>({...value,y:value.y+90}))}><ArrowRight size={17}/></button>
             <button className="secondary cube-rotate-button" aria-label="Góc nhìn ban đầu" onClick={()=>setCubeRotation({x:-25,y:-38})}><RotateCcw size={16}/></button>
           </div>
-          <button className="secondary scramble" disabled={cubeBusy} onClick={cubeIsScrambled?restoreHomepageCube:scrambleHomepageCube}>{cubeIsScrambled?<RotateCcw size={17}/>:<Shuffle size={17}/>} {cubeIsScrambled?"Khôi phục Rubik":"Xáo trộn Rubik"}</button>
+          <div className="cube-turn-controls" aria-label="Điều khiển xoay từng mặt Rubik">
+            {(["U","D","L","R","F","B"] as const).map(face=><div className="cube-turn-pair" key={face}>
+              <strong>{face}</strong>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>↻</button>
+              <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>↺</button>
+            </div>)}
+          </div>
+          <div className="cube-action-row">
+            <button className="secondary scramble" disabled={cubeBusy} onClick={scrambleHomepageCube}><Shuffle size={17}/> Xáo trộn</button>
+            <button className="primary scramble cube-solve-button" disabled={cubeBusy||cubeMoveHistory.length===0} onClick={solveHomepageCube}><RotateCcw size={17}/> Giải tự động</button>
+          </div>
+          <small className="cube-solution-hint">{cubeBusy?"Đang xoay các mặt...":cubeMoveHistory.length?cubeMoveHistory.length+" bước đang lưu · máy sẽ hoàn tác toàn bộ khi bấm Giải tự động":"Chọn các nút ↻ / ↺ để tự xoay từng mặt"}</small>
         </div>
       </section>
       <section className="features wrap"><h2>Khám phá The Scrambled</h2><div className="feature-grid">
