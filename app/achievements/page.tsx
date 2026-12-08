@@ -224,8 +224,9 @@ export default function AchievementsPage() {
   },[]);
 
   const allowed=isApprovedMember;
-  const canSeeAll=allowed;
-  const canManageAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
+  const canViewPersonal=["speedcuber","solving-guide","head-speedcuber","head-solving-guide","leader"].some(role=>roleIds.includes(role));
+  const canSeeAll=roleIds.includes("leader")||roleIds.includes("head-speedcuber");
+  const canManageAll=canSeeAll;
   const threeByThreeSolves=useMemo(()=>solves.filter(solve=>solve.puzzle_type==="3x3"),[solves]);
   const historySolves=solves.filter(solve=>solve.puzzle_type===historyType);
   const pb=threeByThreeSolves.map(effectiveTime).filter(Number.isFinite).reduce<number|null>((best,value)=>best===null||value<best?value:best,null);
@@ -296,19 +297,21 @@ export default function AchievementsPage() {
   const inspectionRemaining=Math.max(0,15000-inspectionElapsedMs);
   const inspectionPenalty=inspectionElapsedMs>=17000?"dnf":inspectionElapsedMs>=15000?"plus2":"none";
 
-  const loadData=useCallback(async(id:string)=>{
+  const loadData=useCallback(async(id:string,allowPersonalHistory:boolean)=>{
     setLoading(true);setError("");
     let ownRows:Solve[]=[];
-    const {data:historyRows,error:historyError}=await supabase.rpc("get_my_solve_history");
-    if(historyError){
-      setError("Không tải được lịch sử cá nhân: "+historyError.message);
-      const {data:legacyRows,error:legacyError}=await supabase.from("solves")
-        .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
-        .eq("profile_id",id).order("solved_at",{ascending:false}).order("id",{ascending:false});
-      if(legacyError)setError("Không tải được lịch sử cá nhân: "+legacyError.message);
-      ownRows=(legacyRows??[]) as Solve[];
-    }else{
-      ownRows=(historyRows??[]) as Solve[];
+    if(allowPersonalHistory){
+      const {data:historyRows,error:historyError}=await supabase.rpc("get_my_solve_history");
+      if(historyError){
+        setError("Không tải được lịch sử cá nhân: "+historyError.message);
+        const {data:legacyRows,error:legacyError}=await supabase.from("solves")
+          .select("id,profile_id,time_ms,penalty,note,scramble,puzzle_type,solved_at")
+          .eq("profile_id",id).order("solved_at",{ascending:false}).order("id",{ascending:false});
+        if(legacyError)setError("Không tải được lịch sử cá nhân: "+legacyError.message);
+        ownRows=(legacyRows??[]) as Solve[];
+      }else{
+        ownRows=(historyRows??[]) as Solve[];
+      }
     }
     setSolves(ownRows);
     const {data:board,error:boardError}=await supabase.rpc("get_achievement_leaderboard",{p_limit:200});
@@ -337,12 +340,14 @@ export default function AchievementsPage() {
       const ids=(roles??[]).map(row=>row.role_id);
       setRoleIds(ids);
       const approved=profile?.status==="approved";
+      const personal=["speedcuber","solving-guide","head-speedcuber","head-solving-guide","leader"].some(role=>ids.includes(role));
       setIsApprovedMember(approved);
       if(!approved){
         setSolves([]);setRanking([]);setLoading(false);
         return;
       }
-      await loadData(user.id);
+      if(!personal)setTab("ranking");
+      await loadData(user.id,personal);
     });
     return()=>{active=false;};
   },[supabase,loadData]);
@@ -422,7 +427,7 @@ export default function AchievementsPage() {
         setLastSavedSolve(savedSolve);
         setNotice("Đã tự động ghi nhận lượt "+puzzleLabel(puzzleType)+". Chọn OK, +2 hoặc DNF bên dưới để áp dụng cho chính lượt vừa giải.");
         setHistoryType(puzzleType);
-        await loadData(userId);
+        await loadData(userId,canViewPersonal);
         resetTimer();setScramble(makeScramble(puzzleType));
       }
     }catch(saveError){
@@ -496,7 +501,7 @@ export default function AchievementsPage() {
     else{
       setSelectedSolve(null);
       setNotice("Đã xóa thành tích. Lịch sử, biểu đồ và bảng xếp hạng đã được cập nhật.");
-      await loadData(userId);
+      await loadData(userId,canViewPersonal);
       if(tab==="all")await loadFullHistory();
     }
     setBusy(false);
@@ -727,8 +732,8 @@ export default function AchievementsPage() {
           </section>
 
           <nav className="achievement-tabs">
-            <button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}><BarChart3 size={16}/> Tổng quan 3×3</button>
-            <button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><History size={16}/> Lịch sử đã giải</button>
+            {canViewPersonal&&<button className={tab==="overview"?"active":""} onClick={()=>setTab("overview")}><BarChart3 size={16}/> Tổng quan 3×3</button>}
+            {canViewPersonal&&<button className={tab==="history"?"active":""} onClick={()=>setTab("history")}><History size={16}/> Lịch sử đã giải</button>}
             <button className={tab==="ranking"?"active":""} onClick={()=>setTab("ranking")}><Trophy size={16}/> Bảng xếp hạng 3×3</button>
             {canSeeAll&&<button className={tab==="all"?"active":""} onClick={()=>{setTab("all");if(allHistory.length===0)void loadFullHistory();}}><Crown size={16}/> Toàn bộ lịch sử</button>}
           </nav>
