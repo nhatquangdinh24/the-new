@@ -15,7 +15,7 @@ const methods = [
 type CubeFace = "U" | "D" | "F" | "B" | "R" | "L";
 type CubeAxis = "x" | "y" | "z";
 type Cubie = { id:string; x:number; y:number; z:number; stickers:Partial<Record<CubeFace,string>> };
-type CubeSequence = { id:number; moves:string[] };
+type CubeSequence = { id:number; moves:string[]; resetToSolved?:boolean };
 const solvedFaceColors:Record<CubeFace,string> = {
   U:"#f8fafc", D:"#facc15", F:"#2563eb", B:"#16a34a", R:"#f97316", L:"#dc2626"
 };
@@ -111,7 +111,12 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
     onAnimationChange(true);
     const playNext=()=>{
       if(cancelled)return;
-      if(cursor>=sequence.moves.length){setActiveMove(null);onAnimationChange(false);return;}
+      if(cursor>=sequence.moves.length){
+        setActiveMove(null);
+        if(sequence.resetToSolved)setPieces(createSolvedCubies());
+        onAnimationChange(false);
+        return;
+      }
       const move=sequence.moves[cursor];
       setActiveMove(move);
       timer=window.setTimeout(()=>{
@@ -233,7 +238,7 @@ export default function Home(){
     if(cubeBusy||cubeMoveHistory.length===0)return;
     const solution=cubeMoveHistory.slice().reverse().map(inverseCubeMove);
     setCubeMoveHistory([]);
-    setCubeSequence({id:++cubeSequenceId.current,moves:solution});
+    setCubeSequence({id:++cubeSequenceId.current,moves:solution,resetToSolved:true});
   }
   return <main>
     {page==="Trang chủ" ? <>
@@ -254,10 +259,12 @@ export default function Home(){
           </div>
           <div className="cube-turn-controls" aria-label="Điều khiển xoay từng mặt Rubik">
             {(["U","D","L","R","F","B"] as const).map(face=><div className="cube-turn-pair" key={face}>
-              <strong>{face}</strong>
+              <strong>{({U:"U · Trên",D:"D · Dưới",L:"L · Trái",R:"R · Phải",F:"F · Trước",B:"B · Sau"} as Record<CubeFace,string>)[face]}</strong>
               <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face)} aria-label={"Xoay mặt "+face+" theo chiều kim đồng hồ"}>↻</button>
               <button type="button" disabled={cubeBusy} onClick={()=>turnHomepageCube(face+"'")} aria-label={"Xoay mặt "+face+" ngược chiều kim đồng hồ"}>↺</button>
             </div>)}
+          </div>
+          <p className="cube-face-legend">Quy ước: U = mặt trên (trắng) · D = mặt dưới (vàng) · F = mặt trước (xanh dương) · B = mặt sau (xanh lá) · R = mặt phải (cam) · L = mặt trái (đỏ). ↻ xoay thuận, ↺ xoay ngược khi nhìn thẳng vào mặt đó.</p>
           </div>
           <div className="cube-action-row">
             <button className="secondary scramble" disabled={cubeBusy} onClick={scrambleHomepageCube}><Shuffle size={17}/> Xáo trộn</button>
