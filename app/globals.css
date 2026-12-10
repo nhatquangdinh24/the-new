@@ -1688,3 +1688,59 @@
 .cubelet:nth-child(3n + 1) .cubelet-magnet{background:linear-gradient(135deg,#ffd45b,#d18416)}
 .cubelet-face.molded-color:hover{filter:saturate(1.08) brightness(1.025)}
 
+
+/* GAN 356 M cubie sculpt: tight molded joins, rounded outer shoulders, crisp inner tips. */
+/* Bring neighboring shells together: the dark gaps were making every face read as a sticker. */
+.cubelet{
+  width:58px;
+  height:58px;
+  margin:-29px;
+}
+.cubelet-face{
+  width:58px;
+  height:58px;
+  border:0;
+  border-radius:0;
+  background:#f5f5f0;
+  box-shadow:none;
+  overflow:hidden;
+}
+.cubelet-face-front{transform:translateZ(29px)}
+.cubelet-face-back{transform:rotateY(180deg) translateZ(29px)}
+.cubelet-face-right{transform:rotateY(90deg) translateZ(29px)}
+.cubelet-face-left{transform:rotateY(-90deg) translateZ(29px)}
+.cubelet-face-up{transform:rotateX(90deg) translateZ(29px)}
+.cubelet-face-down{transform:rotateX(-90deg) translateZ(29px)}
+/* Rounded, continuous molded color caps: soft outer radius, no black sticker frame. */
+.cubelet-face.molded-color{
+  border:0.65px solid color-mix(in srgb,var(--sticker-color) 78%,#777d83);
+  border-radius:10px;
+  background:
+    linear-gradient(145deg,
+      color-mix(in srgb,var(--sticker-color) 96%,white) 0%,
+      var(--sticker-color) 58%,
+      color-mix(in srgb,var(--sticker-color) 96%,#6c747b) 100%);
+  box-shadow:
+    inset 0 1.2px 1.4px #ffffff72,
+    inset 0 -1.2px 2px #0000000c;
+}
+/* Inner plastic is a narrow dark channel, not a thick outline around each color. */
+.cubelet-face.internal-face{
+  background:linear-gradient(145deg,#343a41,#22282f 70%,#171c22);
+  border:0;
+  border-radius:3px;
+  box-shadow:inset 0 1px 2px #ffffff14,inset 0 -2px 3px #0008;
+}
+.cubelet-magnet-pocket{width:8px;height:5px;left:4px;top:4px}
+.cubelet-magnet{width:4px;height:3px}
+@media(max-width:760px){
+  .cubelet{width:58px;height:58px;margin:-29px}
+  .cubelet-face{width:58px;height:58px}
+  .cubelet-face-front{transform:translateZ(29px)}
+  .cubelet-face-back{transform:rotateY(180deg) translateZ(29px)}
+  .cubelet-face-right{transform:rotateY(90deg) translateZ(29px)}
+  .cubelet-face-left{transform:rotateY(-90deg) translateZ(29px)}
+  .cubelet-face-up{transform:rotateX(90deg) translateZ(29px)}
+  .cubelet-face-down{transform:rotateX(-90deg) translateZ(29px)}
+}
+
