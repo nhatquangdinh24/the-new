@@ -111,8 +111,8 @@ function cubeFaceTilePosition(piece:Cubie,face:CubeFace):{u:number;v:number}{
 }
 function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
   const {u,v}=cubeFaceTilePosition(piece,face);
-  if(u===0&&v===0)return "50%";
-  const r=2, inner=13;
+  if(u===0&&v===0)return "18px";
+  const r=2, inner=19;
   let tl=false,tr=false,br=false,bl=false;
   if(u===0){
     if(v<0){bl=true;br=true;}
@@ -209,7 +209,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
                     aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
                     onClick={color?(event)=>onFaceTurn(plane.key,event.shiftKey):undefined}
                     onKeyDown={color?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onFaceTurn(plane.key,event.shiftKey);}}:undefined}>
-                    {color ? (hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>) : <span className="cubelet-magnet-pocket"><i className="cubelet-magnet"/></span>}
+                    {color && hasLogo && <img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
                   </div>;
                 })}
               </div>;
