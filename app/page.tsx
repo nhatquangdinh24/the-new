@@ -175,14 +175,14 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
                 {facePlanes.map(plane=>{
                   const color=piece.stickers[plane.key];
                   const hasLogo=logoFace===plane.key;
-                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":"")+(hasLogo?" cubelet-face-logo":"")}
-                    style={{"--sticker-color":color??"#111720"} as React.CSSProperties}
+                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":" internal-face")+(hasLogo?" cubelet-face-logo":"")}
+                    style={{"--sticker-color":color??"#f5f4ed"} as React.CSSProperties}
                     role={color?"button":undefined}
                     tabIndex={color?0:-1}
                     aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
                     onClick={color?(event)=>onFaceTurn(plane.key,event.shiftKey):undefined}
                     onKeyDown={color?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onFaceTurn(plane.key,event.shiftKey);}}:undefined}>
-                    {hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
+                    {color ? (hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>) : <span className="cubelet-magnet-pocket"><i className="cubelet-magnet"/></span>}
                   </div>;
                 })}
               </div>;
