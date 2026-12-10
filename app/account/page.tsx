@@ -279,6 +279,20 @@ export default function AccountPage() {
     setBusy(false);
   }
 
+  async function signOutOneSession(session: AuthSession) {
+    if (busy || session.is_current) return;
+    if (!window.confirm("Đăng xuất phiên trên thiết bị này? Thiết bị hiện tại của đệ sẽ không bị ảnh hưởng.")) return;
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: revokeError } = await supabase.rpc("revoke_my_auth_session", { p_session_id: session.session_id });
+    if (revokeError) setError("Không thể đăng xuất thiết bị này: " + revokeError.message);
+    else if (!data) setError("Phiên này không còn tồn tại hoặc không thuộc tài khoản của đệ.");
+    else {
+      setAuthSessions(current => current.filter(item => item.session_id !== session.session_id));
+      setNotice("Đã thu hồi phiên đăng nhập của thiết bị được chọn.");
+    }
+    setBusy(false);
+  }
+
   async function signOutOtherSessions() {
     if (busy || !window.confirm("Đăng xuất tất cả thiết bị và trình duyệt khác? Thiết bị hiện tại vẫn được giữ đăng nhập.")) return;
     setBusy(true); setError(""); setNotice("");
@@ -604,7 +618,7 @@ export default function AccountPage() {
 
         <section className="panel account-panel">
           <div className="account-section-heading">
-            <div><span className="leadership-label">SECURITY</span><h2><ShieldCheck size={21}/> Thiết bị đang đăng nhập</h2><p>Danh sách các phiên đăng nhập của tài khoản này trên trình duyệt và thiết bị khác nhau.</p></div>
+            <div><span className="leadership-label">SECURITY</span><h2><ShieldCheck size={21}/> Thiết bị đang đăng nhập</h2><p>Danh sách thiết bị đã đăng nhập vào tài khoản này. Mọi thành viên đều có thể tự quản lý phiên của mình.</p></div>
             <button type="button" className="secondary" onClick={() => void loadAccount(userId, email)} disabled={loading || busy}>Làm mới</button>
           </div>
           {authSessions.length === 0
@@ -617,6 +631,7 @@ export default function AccountPage() {
                     <div className="account-session-title"><strong>{legacyEdgeSession ? "Phiên cũ — chưa lưu thông tin thiết bị" : session.user_agent || "Thiết bị / trình duyệt không xác định"}</strong>{session.is_current && <span className="account-session-current">Thiết bị hiện tại</span>}</div>
                     <small>IP: {legacyEdgeSession ? "Không có IP thiết bị (phiên được tạo qua máy chủ đăng nhập cũ)" : session.ip_address || "Không có dữ liệu"} · Đăng nhập: {formatDate(session.created_at)}</small>
                     <small>Hoạt động gần nhất: {session.refreshed_at ? formatDate(session.refreshed_at) : "Chưa ghi nhận"}</small>
+                  {!session.is_current && <button type="button" className="account-session-revoke" onClick={() => void signOutOneSession(session)} disabled={busy}><LogOut size={14}/> Đăng xuất thiết bị này</button>}
                   </div>
                 </article>;
               })}</div>}
