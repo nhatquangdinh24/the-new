@@ -1638,6 +1638,4 @@
 .cubelet:nth-child(3n) .cubelet-magnet{background:#168bd4}
 .cubelet:nth-child(3n + 1) .cubelet-magnet{background:#dfa21b}
 .cubelet-face.molded-color:hover{filter:brightness(1.06)}
-/* Match the visual turn duration to the cubie-state commit to eliminate snapping. */
-.cube-layer[style*="animation"]{animation-duration:240ms!important}
 .cube-layer{transform-origin:50% 50%}
