@@ -19,6 +19,10 @@ type Handover = {
   status: "pending" | "completed" | "rejected" | "cancelled"; message: string | null;
   requested_at: string; responded_at: string | null; completed_at: string | null;
 };
+type AuthSession = {
+  session_id: string; created_at: string; refreshed_at: string | null;
+  user_agent: string | null; ip_address: string | null; is_current: boolean;
+};
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -52,6 +56,8 @@ export default function AccountPage() {
   const [handoverMessage, setHandoverMessage] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [authSessions, setAuthSessions] = useState<AuthSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
@@ -88,13 +94,16 @@ export default function AccountPage() {
     setError("");
     setUserId(id);
     setEmail(userEmail);
-    const [profileResult, rolesResult, genLinksResult, roleCatalogResult, gensResult] = await Promise.all([
+    const [profileResult, rolesResult, genLinksResult, roleCatalogResult, gensResult, sessionsResult] = await Promise.all([
       supabase.from("profiles").select("id,username,display_name,avatar_url,status,created_at").eq("id", id).maybeSingle(),
       supabase.from("profile_roles").select("role_id").eq("profile_id", id),
       supabase.from("profile_gens").select("gen_id").eq("profile_id", id),
       supabase.from("roles").select("id,label,department,is_head").order("label"),
       supabase.from("gens").select("id,name,generation_number,is_archived").order("generation_number"),
+      supabase.rpc("get_my_auth_sessions"),
     ]);
+    if (sessionsResult.error) setError("Không tải được danh sách phiên đăng nhập: " + sessionsResult.error.message);
+    else setAuthSessions((sessionsResult.data ?? []) as AuthSession[]);
 
     if (profileResult.error) setError(profileResult.error.message);
     if (rolesResult.error) setError(rolesResult.error.message);
@@ -268,6 +277,20 @@ export default function AccountPage() {
     const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
     if (updateError) setError(updateError.message);
     else { setNewPassword(""); setConfirmPassword(""); await recordActivity("password_changed", "profile", userId); setNotice("Đã đổi mật khẩu thành công."); }
+    setBusy(false);
+  }
+
+  async function signOutOtherSessions() {
+    if (busy || !window.confirm("Đăng xuất tất cả thiết bị và trình duyệt khác? Thiết bị hiện tại vẫn được giữ đăng nhập.")) return;
+    setBusy(true); setError(""); setNotice("");
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "others" });
+    if (signOutError) setError("Không thể đăng xuất các thiết bị khác: " + signOutError.message);
+    else {
+      const { data, error: sessionsError } = await supabase.rpc("get_my_auth_sessions");
+      if (sessionsError) setError("Đã gửi yêu cầu đăng xuất, nhưng chưa tải lại được danh sách: " + sessionsError.message);
+      else setAuthSessions((data ?? []) as AuthSession[]);
+      setNotice("Đã yêu cầu đăng xuất tất cả phiên khác. Các thiết bị đó sẽ mất khả năng làm mới phiên đăng nhập.");
+    }
     setBusy(false);
   }
 
@@ -578,6 +601,29 @@ export default function AccountPage() {
             </div>
             <button className="primary" type="submit" disabled={busy}>Cập nhật mật khẩu</button>
           </form>
+        </section>
+
+        <section className="panel account-panel">
+          <div className="account-section-heading">
+            <div><span className="leadership-label">SECURITY</span><h2><ShieldCheck size={21}/> Thiết bị đang đăng nhập</h2><p>Danh sách các phiên đăng nhập của tài khoản này trên trình duyệt và thiết bị khác nhau.</p></div>
+            <button type="button" className="secondary" onClick={() => void loadAccount(userId, email)} disabled={loading || busy}>Làm mới</button>
+          </div>
+          {authSessions.length === 0
+            ? <p className="muted">Không tìm thấy phiên đăng nhập nào. Hãy thử làm mới danh sách.</p>
+            : <div className="account-session-list">{authSessions.map(session => <article className="account-session-item" key={session.session_id}>
+                <div className="account-session-icon"><ShieldCheck size={20}/></div>
+                <div className="account-session-info">
+                  <div className="account-session-title"><strong>{session.user_agent || "Thiết bị / trình duyệt không xác định"}</strong>{session.is_current && <span className="account-session-current">Thiết bị hiện tại</span>}</div>
+                  <small>IP: {session.ip_address || "Không có dữ liệu"} · Đăng nhập: {formatDate(session.created_at)}</small>
+                  <small>Hoạt động gần nhất: {session.refreshed_at ? formatDate(session.refreshed_at) : "Chưa ghi nhận"}</small>
+                </div>
+              </article>)}</div>}
+          <div className="account-session-actions">
+            <button type="button" className="account-danger" onClick={() => void signOutOtherSessions()} disabled={busy || authSessions.filter(session => !session.is_current).length === 0}>
+              <LogOut size={16}/> Đăng xuất tất cả thiết bị khác
+            </button>
+            <small>Thiết bị khác có thể còn sử dụng access token hiện tại cho đến khi token hết hạn. Danh sách phản ánh các phiên Supabase còn lưu, không đảm bảo thiết bị đang mở trang ngay lúc này.</small>
+          </div>
         </section>
 
         
