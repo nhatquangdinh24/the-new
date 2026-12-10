@@ -112,7 +112,7 @@ function cubeFaceTilePosition(piece:Cubie,face:CubeFace):{u:number;v:number}{
 function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
   const {u,v}=cubeFaceTilePosition(piece,face);
   if(u===0&&v===0)return "50%";
-  const outer=2, inner=17;
+  const outer=2, inner=9;
   let tl=false,tr=false,br=false,bl=false;
   if(u===0&&v<0){bl=true;br=true;}
   else if(u===0&&v>0){tl=true;tr=true;}
