@@ -99,6 +99,26 @@ function inverseCubeMove(move:string){
   if(move.endsWith("2"))return move;
   return move.endsWith("'")?move[0]:move[0]+"'";
 }
+function cubeFaceTilePosition(piece:Cubie,face:CubeFace):{u:number;v:number}{
+  switch(face){
+    case "F": return {u:piece.x,v:-piece.y};
+    case "B": return {u:-piece.x,v:-piece.y};
+    case "R": return {u:-piece.z,v:-piece.y};
+    case "L": return {u:piece.z,v:-piece.y};
+    case "U": return {u:piece.x,v:piece.z};
+    case "D": return {u:piece.x,v:-piece.z};
+  }
+}
+function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
+  const {u,v}=cubeFaceTilePosition(piece,face);
+  if(u===0&&v===0)return "50%";
+  const r=2, inner=13;
+  const tl=(u>0&&v<0)||(u===0&&v<0)||(u>0&&v===0);
+  const tr=(u<0&&v<0)||(u===0&&v<0)||(u<0&&v===0);
+  const br=(u<0&&v>0)||(u===0&&v>0)||(u<0&&v===0);
+  const bl=(u>0&&v>0)||(u===0&&v>0)||(u>0&&v===0);
+  return [tl?inner:r,tr?inner:r,br?inner:r,bl?inner:r].map(x=>x+"px").join(" ");
+}
 function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void;onFaceTurn:(face:CubeFace,reverse:boolean)=>void}) {
   const [pieces,setPieces]=useState<Cubie[]>(createSolvedCubies);
   const [activeMove,setActiveMove]=useState<string|null>(null);
@@ -176,7 +196,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
                   const color=piece.stickers[plane.key];
                   const hasLogo=logoFace===plane.key;
                   return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" molded-color":" internal-face")+(hasLogo?" cubelet-face-logo":"")}
-                    style={{"--sticker-color":color??"#f5f4ed"} as React.CSSProperties}
+                    style={{"--sticker-color":color??"#f5f4ed",borderRadius:color?cubeFaceCornerRadius(piece,plane.key):undefined} as React.CSSProperties}
                     role={color?"button":undefined}
                     tabIndex={color?0:-1}
                     aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
