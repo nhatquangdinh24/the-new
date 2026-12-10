@@ -57,7 +57,6 @@ export default function AccountPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authSessions, setAuthSessions] = useState<AuthSession[]>([]);
-  const [loadingSessions, setLoadingSessions] = useState(false);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
