@@ -609,14 +609,17 @@ export default function AccountPage() {
           </div>
           {authSessions.length === 0
             ? <p className="muted">Không tìm thấy phiên đăng nhập nào. Hãy thử làm mới danh sách.</p>
-            : <div className="account-session-list">{authSessions.map(session => <article className="account-session-item" key={session.session_id}>
-                <div className="account-session-icon"><ShieldCheck size={20}/></div>
-                <div className="account-session-info">
-                  <div className="account-session-title"><strong>{session.user_agent || "Thiết bị / trình duyệt không xác định"}</strong>{session.is_current && <span className="account-session-current">Thiết bị hiện tại</span>}</div>
-                  <small>IP: {session.ip_address || "Không có dữ liệu"} · Đăng nhập: {formatDate(session.created_at)}</small>
-                  <small>Hoạt động gần nhất: {session.refreshed_at ? formatDate(session.refreshed_at) : "Chưa ghi nhận"}</small>
-                </div>
-              </article>)}</div>}
+            : <div className="account-session-list">{authSessions.map(session => {
+                const legacyEdgeSession = (session.user_agent ?? "").startsWith("Deno/");
+                return <article className="account-session-item" key={session.session_id}>
+                  <div className="account-session-icon"><ShieldCheck size={20}/></div>
+                  <div className="account-session-info">
+                    <div className="account-session-title"><strong>{legacyEdgeSession ? "Phiên cũ — chưa lưu thông tin thiết bị" : session.user_agent || "Thiết bị / trình duyệt không xác định"}</strong>{session.is_current && <span className="account-session-current">Thiết bị hiện tại</span>}</div>
+                    <small>IP: {legacyEdgeSession ? "Không có IP thiết bị (phiên được tạo qua máy chủ đăng nhập cũ)" : session.ip_address || "Không có dữ liệu"} · Đăng nhập: {formatDate(session.created_at)}</small>
+                    <small>Hoạt động gần nhất: {session.refreshed_at ? formatDate(session.refreshed_at) : "Chưa ghi nhận"}</small>
+                  </div>
+                </article>;
+              })}</div>}
           <div className="account-session-actions">
             <button type="button" className="account-danger" onClick={() => void signOutOtherSessions()} disabled={busy || authSessions.filter(session => !session.is_current).length === 0}>
               <LogOut size={16}/> Đăng xuất tất cả thiết bị khác
