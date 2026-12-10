@@ -113,10 +113,17 @@ function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
   const {u,v}=cubeFaceTilePosition(piece,face);
   if(u===0&&v===0)return "50%";
   const r=2, inner=13;
-  const tl=(u>0&&v<0)||(u===0&&v<0)||(u>0&&v===0);
-  const tr=(u<0&&v<0)||(u===0&&v<0)||(u<0&&v===0);
-  const br=(u<0&&v>0)||(u===0&&v>0)||(u<0&&v===0);
-  const bl=(u>0&&v>0)||(u===0&&v>0)||(u>0&&v===0);
+  let tl=false,tr=false,br=false,bl=false;
+  if(u===0){
+    if(v<0){bl=true;br=true;}
+    else {tl=true;tr=true;}
+  }else if(v===0){
+    if(u>0){tl=true;bl=true;}
+    else {tr=true;br=true;}
+  }else if(u>0&&v<0){bl=true;}
+  else if(u>0&&v>0){tl=true;}
+  else if(u<0&&v<0){br=true;}
+  else if(u<0&&v>0){tr=true;}
   return [tl?inner:r,tr?inner:r,br?inner:r,bl?inner:r].map(x=>x+"px").join(" ");
 }
 function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void;onFaceTurn:(face:CubeFace,reverse:boolean)=>void}) {
