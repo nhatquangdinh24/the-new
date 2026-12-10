@@ -284,6 +284,19 @@
 .account-heading p{color:var(--muted);margin:0}
 .account-signout{display:inline-flex;align-items:center;gap:8px;padding:11px 15px;border-radius:12px}
 .account-panel{margin:17px 0;padding:clamp(21px,3vw,30px)}
+
+.account-session-list{display:grid;gap:10px;margin-top:14px}
+.account-session-item{display:flex;align-items:flex-start;gap:13px;padding:14px;border:1px solid #35435a;border-radius:13px;background:#141c2a;min-width:0}
+.account-session-icon{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid #40577b;border-radius:11px;background:#1c2a40;color:#b8ceff}
+.account-session-info{display:grid;gap:6px;min-width:0}
+.account-session-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap;color:#eef3ff}
+.account-session-title strong{font-size:13px;overflow-wrap:anywhere}
+.account-session-info small,.account-session-actions small{color:#9baac0;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.account-session-current{padding:4px 8px;border:1px solid #527a65;border-radius:999px;background:#1d382e;color:#a9e4c0;font-size:10px;font-weight:800}
+.account-session-actions{display:grid;justify-items:start;gap:9px;margin-top:16px}
+.account-session-actions .account-danger{display:inline-flex;align-items:center;gap:8px;padding:11px 14px;border:1px solid #8b4650;border-radius:10px;background:#3a2029;color:#ffdce0;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.account-session-actions .account-danger:disabled{opacity:.45;cursor:not-allowed}
+
 .account-profile-top{display:flex;align-items:center;gap:22px;padding-bottom:22px;border-bottom:1px solid var(--line)}
 .account-avatar{position:relative;width:94px;height:94px;border-radius:26px;background:#24314a;border:1px solid #43577c;color:#b5c9ff;display:grid;place-items:center;overflow:visible;flex:0 0 94px}
 .account-avatar>img{width:100%;height:100%;border-radius:25px;object-fit:cover}
