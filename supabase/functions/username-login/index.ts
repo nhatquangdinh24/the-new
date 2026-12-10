@@ -89,8 +89,17 @@ Deno.serve(async (request: Request) => {
     return json(400, { error: "Tài khoản chưa thể đăng nhập. Hãy kiểm tra email xác minh hoặc liên hệ Leader." }, origin);
   }
 
+  // Preserve the real browser/device metadata when the Auth session is created
+  // through this Edge Function, instead of recording only the Deno runtime.
+  const sessionHeaders: Record<string, string> = {};
+  const browserUserAgent = request.headers.get("user-agent");
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  if (browserUserAgent) sessionHeaders["User-Agent"] = browserUserAgent;
+  if (forwardedFor) sessionHeaders["X-Forwarded-For"] = forwardedFor;
+
   const publicClient = createClient(supabaseUrl, anonKey, {
     auth: { autoRefreshToken: false, persistSession: false },
+    global: { headers: sessionHeaders },
   });
   const { data, error } = await publicClient.auth.signInWithPassword({ email, password });
   if (error || !data.session) {
