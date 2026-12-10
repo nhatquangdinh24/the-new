@@ -112,7 +112,7 @@ function cubeFaceTilePosition(piece:Cubie,face:CubeFace):{u:number;v:number}{
 function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
   const {u,v}=cubeFaceTilePosition(piece,face);
   if(u===0&&v===0)return "50%";
-  const outer=2, inner=9;
+  const outer=2, inner=17;
   // Corner cubies stay square; only edge cubies keep the rounded center-facing join.
   if(u!==0&&v!==0)return "2px";
   let tl=false,tr=false,br=false,bl=false;
