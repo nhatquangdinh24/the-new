@@ -109,22 +109,8 @@ function cubeFaceTilePosition(piece:Cubie,face:CubeFace):{u:number;v:number}{
     case "D": return {u:piece.x,v:-piece.z};
   }
 }
-function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
-  const {u,v}=cubeFaceTilePosition(piece,face);
-  if(u===0&&v===0)return "18px";
-  const r=2, inner=19;
-  let tl=false,tr=false,br=false,bl=false;
-  if(u===0){
-    if(v<0){bl=true;br=true;}
-    else {tl=true;tr=true;}
-  }else if(v===0){
-    if(u>0){tl=true;bl=true;}
-    else {tr=true;br=true;}
-  }else if(u>0&&v<0){bl=true;}
-  else if(u>0&&v>0){tl=true;}
-  else if(u<0&&v<0){br=true;}
-  else if(u<0&&v>0){tr=true;}
-  return [tl?inner:r,tr?inner:r,br?inner:r,bl?inner:r].map(x=>x+"px").join(" ");
+function cubeFaceCornerRadius(_piece:Cubie,_face:CubeFace):string{
+  return "18px";
 }
 function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void;onFaceTurn:(face:CubeFace,reverse:boolean)=>void}) {
   const [pieces,setPieces]=useState<Cubie[]>(createSolvedCubies);
