@@ -124,7 +124,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
         setActiveMove(null);
         cursor++;
         timer=window.setTimeout(playNext,24);
-      },170);
+      },240);
     };
     playNext();
     return()=>{
@@ -163,7 +163,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
             "--offset-y":renderAxis==="y"?-offset+"px":"0px",
             "--offset-z":renderAxis==="z"?offset+"px":"0px",
             "--turn-angle":cssAngle+"deg",
-            animation:turning?"cube-layer-turn-"+renderAxis+" 220ms cubic-bezier(.2,.72,.25,1) both":"none"
+            animation:turning?"cube-layer-turn-"+renderAxis+" 240ms cubic-bezier(.22,.68,.18,1) both":"none"
           } as React.CSSProperties;
           return <div className="cube-layer" key={renderAxis+"-"+layer} style={layerStyle}>
             {pieces.filter(piece=>piece[renderAxis]===layer).map(piece=>{
@@ -175,14 +175,14 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
                 {facePlanes.map(plane=>{
                   const color=piece.stickers[plane.key];
                   const hasLogo=logoFace===plane.key;
-                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" sticker":" internal-face")+(hasLogo?" cubelet-face-logo":"")}
+                  return <div key={plane.key} className={"cubelet-face "+plane.className+(color?" molded-color":" internal-face")+(hasLogo?" cubelet-face-logo":"")}
                     style={{"--sticker-color":color??"#f5f4ed"} as React.CSSProperties}
                     role={color?"button":undefined}
                     tabIndex={color?0:-1}
                     aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
                     onClick={color?(event)=>onFaceTurn(plane.key,event.shiftKey):undefined}
                     onKeyDown={color?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onFaceTurn(plane.key,event.shiftKey);}}:undefined}>
-                    {color ? (hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>) : <span className="cubelet-magnet-pocket"><i className="cubelet-magnet"/></span>}
+                    {color && hasLogo&&<img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
                   </div>;
                 })}
               </div>;
