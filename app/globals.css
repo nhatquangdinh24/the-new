@@ -1546,3 +1546,56 @@
 .cubelet-face.sticker{cursor:pointer;pointer-events:auto;transition:filter .15s,box-shadow .15s}
 .cubelet-face.sticker:hover{filter:brightness(1.16);box-shadow:inset 0 0 0 3px #ffffff75}
 .cubelet-face.sticker:focus-visible{outline:3px solid #9bb7ff;outline-offset:2px}
+
+
+/* WRM V11-inspired realistic stickerless shell and visible crystal magnet capsules */
+.cube-display{width:190px;height:190px}
+.cube-model{width:190px;height:190px}
+.cubelet{width:56px;height:56px;margin:-28px}
+.cubelet-face{width:56px;height:56px;border:2.5px solid #252a30;border-radius:7px;background:#f4f2e9;box-shadow:inset 0 0 0 1px #ffffff55,inset 0 -3px 5px #00000012;overflow:hidden}
+.cubelet-face-front{transform:translateZ(28px)}
+.cubelet-face-back{transform:rotateY(180deg) translateZ(28px)}
+.cubelet-face-right{transform:rotateY(90deg) translateZ(28px)}
+.cubelet-face-left{transform:rotateY(-90deg) translateZ(28px)}
+.cubelet-face-up{transform:rotateX(90deg) translateZ(28px)}
+.cubelet-face-down{transform:rotateX(-90deg) translateZ(28px)}
+.cubelet-face.sticker{
+  border:2.5px solid #20252b;
+  border-radius:7px;
+  background:var(--sticker-color);
+  box-shadow:inset 0 1px 1px #ffffff66,inset 0 -2px 4px #00000012,0 1px 1px #0008;
+}
+.cubelet-face.internal-face{
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#fffefa 0%,#e9e7df 55%,#d8d7d0 100%);
+  border:1px solid #c8c7c0;border-radius:5px;
+  box-shadow:inset 0 1px 3px #ffffffdd,inset 0 -2px 4px #8c8c851f;
+}
+.cubelet-magnet-pocket{
+  width:17px;height:10px;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#b9c3c9,#edf3f4 45%,#87939c);
+  border:1px solid #77838b;
+  box-shadow:inset 0 1px 2px #ffffffd9,0 1px 2px #0005;
+  transform:rotate(-24deg);
+}
+.cubelet-magnet{
+  display:block;width:9px;height:5px;border-radius:999px;
+  background:linear-gradient(180deg,#ff7b79,#d92742 55%,#8c1028);
+  box-shadow:0 0 3px #d9274266,inset 0 1px 1px #ffffff8a;
+}
+.cubelet:nth-child(3n) .cubelet-magnet{background:linear-gradient(180deg,#7de5ff,#168bd4 55%,#07518f)}
+.cubelet:nth-child(3n + 1) .cubelet-magnet{background:linear-gradient(180deg,#ffe78b,#e4a51b 55%,#a96708)}
+.cubelet-face-logo{background:var(--sticker-color)!important}
+.cubelet-face-logo img{width:88%;height:88%;filter:drop-shadow(0 1px 1px #0002)}
+@media(max-width:760px){
+ .cube-display,.cube-model{width:164px;height:164px}
+ .cubelet{width:54px;height:54px;margin:-27px}
+ .cubelet-face{width:54px;height:54px}
+ .cubelet-face-front{transform:translateZ(27px)}
+ .cubelet-face-back{transform:rotateY(180deg) translateZ(27px)}
+ .cubelet-face-right{transform:rotateY(90deg) translateZ(27px)}
+ .cubelet-face-left{transform:rotateY(-90deg) translateZ(27px)}
+ .cubelet-face-up{transform:rotateX(90deg) translateZ(27px)}
+ .cubelet-face-down{transform:rotateX(-90deg) translateZ(27px)}
+}
