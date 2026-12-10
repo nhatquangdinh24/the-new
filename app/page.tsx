@@ -254,8 +254,9 @@ export default function Home(){
   function scrambleHomepageCube(){
     if(cubeBusyRef.current)return;
     const moves=makeCubeScramble();
-    cubeMoveHistoryRef.current=moves.slice();
-    setCubeMoveHistory(moves);
+    // Keep prior manual turns and append this scramble to the same reversible history.
+    cubeMoveHistoryRef.current=[...cubeMoveHistoryRef.current,...moves];
+    setCubeMoveHistory(cubeMoveHistoryRef.current);
     setCubeSequence({id:++cubeSequenceId.current,moves});
   }
   function turnHomepageCube(move:string){
