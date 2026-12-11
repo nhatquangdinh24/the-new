@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Menu, UserRound, X } from "lucide-react";
+import { LogOut, Menu, UserRound, X, Bell } from "lucide-react";
 import { createClient } from "../lib/supabase";
 
 const items = [
@@ -12,6 +12,7 @@ const items = [
   { label: "Hướng dẫn giải", href: "/guide" },
 
   { label: "Thông báo", href: "/announcements" },
+  { label: "Hoạt động", href: "/activity" },
   { label: "Nhóm chat", href: "/chat" },
   { label: "Thành tích & BXH", href: "/achievements" },
   { label: "Cơ cấu tổ chức", href: "/organization" },
@@ -22,6 +23,8 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadActivity,setUnreadActivity]=useState(0);
+  const [hasNewChat,setHasNewChat]=useState(false);
   const [account, setAccount] = useState<{ loading: boolean; id: string; username: string; avatarUrl: string }>({
     loading: true, id: "", username: "", avatarUrl: "",
   });
@@ -35,9 +38,14 @@ export default function SiteHeader() {
     let active = true;
     const load = async (user: { id: string } | null) => {
       if (!user) {
-        if (active) setAccount({ loading: false, id: "", username: "", avatarUrl: "" });
+        if (active) {setAccount({ loading: false, id: "", username: "", avatarUrl: "" });setUnreadActivity(0);setHasNewChat(false);}
         return;
       }
+      const [{count:activityCount},{data:chatRows}] = await Promise.all([
+        supabase.from("member_notifications").select("id",{count:"exact",head:true}).is("read_at",null).is("deleted_at",null),
+        supabase.from("chat_messages").select("id,author_id,created_at").neq("author_id",user.id).order("created_at",{ascending:false}).limit(1),
+      ]);
+      if(active){setUnreadActivity(activityCount??0);setHasNewChat(Boolean(chatRows?.length));}
       const { data } = await supabase.from("profiles").select("username,avatar_url").eq("id", user.id).maybeSingle();
       let avatarUrl = "";
       const avatarPath = data?.avatar_url ?? null;
@@ -81,7 +89,7 @@ export default function SiteHeader() {
       <nav className={menuOpen ? "nav open" : "nav"} aria-label="Điều hướng chính">
         {items.map(item => (
           <Link key={item.href} href={item.href} className={isActive(item) ? "active" : ""}
-            onClick={() => setMenuOpen(false)}>{item.label}</Link>
+            onClick={() => setMenuOpen(false)}>{item.label}{item.href==="/activity"&&unreadActivity>0||item.href==="/chat"&&hasNewChat?<i className="nav-unread-dot" aria-label="Có cập nhật mới"/>:null}</Link>
         ))}
       </nav>
       {account.loading ? <button className="primary login-btn" disabled>...</button> :
