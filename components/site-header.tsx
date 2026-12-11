@@ -12,7 +12,6 @@ const items = [
   { label: "Hướng dẫn giải", href: "/guide" },
 
   { label: "Thông báo", href: "/announcements" },
-  { label: "Hoạt động", href: "/activity" },
   { label: "Nhóm chat", href: "/chat" },
   { label: "Thành tích & BXH", href: "/achievements" },
   { label: "Cơ cấu tổ chức", href: "/organization" },
@@ -89,7 +88,7 @@ export default function SiteHeader() {
       <nav className={menuOpen ? "nav open" : "nav"} aria-label="Điều hướng chính">
         {items.map(item => (
           <Link key={item.href} href={item.href} className={isActive(item) ? "active" : ""}
-            onClick={() => setMenuOpen(false)}>{item.label}{item.href==="/activity"&&unreadActivity>0||item.href==="/chat"&&hasNewChat?<i className="nav-unread-dot" aria-label="Có cập nhật mới"/>:null}</Link>
+            onClick={() => setMenuOpen(false)}>{item.label}{item.href==="/account"&&unreadActivity>0||item.href==="/chat"&&hasNewChat?<i className="nav-unread-dot" aria-label="Có cập nhật mới"/>:null}</Link>
         ))}
       </nav>
       {account.loading ? <button className="primary login-btn" disabled>...</button> :
