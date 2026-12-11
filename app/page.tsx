@@ -129,6 +129,7 @@ function cubeFaceCornerRadius(piece:Cubie,face:CubeFace):string{
 function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:{rotation:{x:number;y:number};onRotationChange:(next:{x:number;y:number})=>void;sequence:CubeSequence|null;onAnimationChange:(active:boolean)=>void;onFaceTurn:(face:CubeFace,reverse:boolean)=>void}) {
   const [pieces,setPieces]=useState<Cubie[]>(createSolvedCubies);
   const [activeMove,setActiveMove]=useState<string|null>(null);
+  const [logoRotation,setLogoRotation]=useState(0);
   const drag=useRef<{pointerId:number;x:number;y:number;startX:number;startY:number}|null>(null);
   useEffect(()=>{
     if(!sequence||sequence.moves.length===0)return;
@@ -148,6 +149,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
       timer=window.setTimeout(()=>{
         if(cancelled)return;
         setPieces(current=>applyCubeMove(current,move));
+        if(move[0]==="U")setLogoRotation(current=>current-describeCubeMove(move).quarterTurns*90);
         setActiveMove(null);
         cursor++;
         timer=window.setTimeout(playNext,24);
@@ -209,7 +211,7 @@ function Cube({rotation,onRotationChange,sequence,onAnimationChange,onFaceTurn}:
                     aria-label={color?"Xoay mặt "+plane.key+" theo chiều kim đồng hồ":undefined}
                     onClick={color?(event)=>onFaceTurn(plane.key,event.shiftKey):undefined}
                     onKeyDown={color?(event)=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onFaceTurn(plane.key,event.shiftKey);}}:undefined}>
-                    {color && hasLogo && <img src="/club-cube-mark.svg" alt="Logo khối The Scrambled"/>}
+                    {color && hasLogo && <img src="/club-cube-mark.svg" alt="Logo khối The Scrambled" style={{transform:"rotate("+logoRotation+"deg)"}}/>}
                   </div>;
                 })}
               </div>;
