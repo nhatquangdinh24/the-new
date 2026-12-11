@@ -514,7 +514,7 @@ export default function AchievementsPage() {
   }
 
   async function deleteSolve(solve: SolveDetail){
-    const canDelete=solve.profile_id===userId||canManageAll;
+    const canDelete=solve.profile_id===userId;
     if(!canDelete)return;
     const label=puzzleLabel(solve.puzzle_type);
     if(!window.confirm("Xóa thành tích "+label+" này? Kết quả sẽ bị xóa khỏi lịch sử và được tính lại trên biểu đồ/bảng xếp hạng. Thao tác này không thể hoàn tác."))return;
@@ -534,7 +534,7 @@ export default function AchievementsPage() {
   async function deleteSelectedSolves(rows:Solve[]){
     const selected=rows.filter(row=>selectedSolveIds.includes(row.id));
     if(!selected.length||busy)return;
-    if(selected.some(row=>row.profile_id!==userId&&!canManageAll)){
+    if(selected.some(row=>row.profile_id!==userId)){
       setError("Bạn không có quyền xóa một hoặc nhiều lượt đã chọn.");
       return;
     }
@@ -875,7 +875,7 @@ export default function AchievementsPage() {
           <p className="solve-detail-date">Thời điểm: {new Date(selectedSolve.solved_at).toLocaleString("vi-VN")}</p>
           <div className="solve-detail-scramble"><div><strong>Scramble đã dùng</strong><button className="solve-copy-button" onClick={()=>void navigator.clipboard?.writeText(selectedSolve.scramble)}>Sao chép</button></div><code>{selectedSolve.scramble||"Không có scramble được lưu"}</code></div>
           {selectedSolve.note&&<div className="solve-detail-note"><strong>Ghi chú</strong><p>{selectedSolve.note}</p></div>}
-          {(selectedSolve.profile_id===userId||canManageAll)&&<div className="solve-detail-actions"><p>Xóa thành tích này sẽ cập nhật lại biểu đồ và bảng xếp hạng liên quan.</p><button className="solve-delete-button" onClick={()=>void deleteSolve(selectedSolve)} disabled={busy}><Trash2 size={16}/> Xóa thành tích</button></div>}
+          {selectedSolve.profile_id===userId&&<div className="solve-detail-actions"><p>Xóa thành tích này sẽ cập nhật lại biểu đồ và bảng xếp hạng liên quan.</p><button className="solve-delete-button" onClick={()=>void deleteSolve(selectedSolve)} disabled={busy}><Trash2 size={16}/> Xóa thành tích</button></div>}
         </section>
       </div>}
     </main>
