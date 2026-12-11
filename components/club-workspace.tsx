@@ -601,7 +601,10 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
                   </article>)}
                 </div>
                 <form className="club-chat-compose" onSubmit={sendMessage}>
-                  <textarea value={chatBody} onChange={event=>setChatBody(event.target.value)} rows={2} placeholder="Nhập tin nhắn..."/>
+                  <div className="club-chat-input-wrap">
+                    <textarea value={chatBody} onChange={event=>{const value=event.target.value;setChatBody(value);const match=value.match(/@([^\s@]*)$/);setMentionQuery(match?match[1]:null);}} rows={2} placeholder="Nhập tin nhắn..."/>
+                    {mentionQuery!==null && <div className="club-mention-menu">{Object.entries(memberNames).filter(([,name])=>name.toLowerCase().includes(mentionQuery.toLowerCase())).slice(0,7).map(([id,name])=><button type="button" key={id} onClick={()=>{setChatBody(value=>value.replace(/@([^\s@]*)$/, "@"+name+" "));setMentionQuery(null);}}><span className="club-mention-avatar">{name.slice(0,1).toUpperCase()}</span>{name}</button>)}</div>}
+                  </div>
                   <label className="club-file-label compact"><Paperclip size={15}/> Đính kèm<input type="file" multiple onChange={event=>setChatFiles(Array.from(event.target.files??[]))}/><small>{chatFiles.map(file=>file.name).join(", ")}</small></label>
                   <button className="primary" type="submit" disabled={busy || (!chatBody.trim() && chatFiles.length===0)}><Send size={17}/> Gửi</button>
                 </form>
