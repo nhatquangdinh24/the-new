@@ -14,7 +14,7 @@ type Gen = { id: string; name: string; generation_number: number; is_archived: b
 type SolveMethod = { id: string; name: string };
 type SolveStep = { id: string; method_id: string; name: string; sort_order: number };
 type Announcement = { id: string; author_id: string | null; title: string; body: string; attachments: Attachment[]; audience: "public" | "members"; created_at: string };
-type Comment = { id: string; announcement_id: string; author_id: string; body: string; attachments: Attachment[]; created_at: string };
+type Comment = { id: string; announcement_id: string; author_id: string; body: string; attachments: Attachment[]; created_at: string; parent_comment_id: string | null };
 type Formula = { id: string; author_id: string; case_name: string; algorithm: string; notes: string; attachments: Attachment[]; created_at: string };
 type ChatMessage = { id: string; author_id: string; gen_id: string; department: "player" | "media"; body: string; attachments: Attachment[]; recalled_at: string | null; created_at: string; is_pinned?: boolean };
 type RoomMediaItem = { id: string; author_id: string; created_at: string; attachments: Attachment[] };
@@ -85,6 +85,10 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
   const [noticeAudience, setNoticeAudience] = useState<"public" | "members">("members");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [commentFiles, setCommentFiles] = useState<Record<string, File[]>>({});
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentBody, setEditingCommentBody] = useState("");
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
   const [formulaTitle, setFormulaTitle] = useState("");
   const [formulaAlgorithm, setFormulaAlgorithm] = useState("");
   const [formulaNotes, setFormulaNotes] = useState("");
@@ -184,7 +188,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
 
     if (userId && isApproved && noticeRows.length) {
       const { data: commentRows, error: commentError } = await supabase.from("announcement_comments")
-        .select("id,announcement_id,author_id,body,attachments,created_at")
+        .select("id,announcement_id,author_id,body,attachments,created_at,parent_comment_id")
         .in("announcement_id", noticeRows.map(row => row.id))
         .order("created_at", { ascending: true });
       if (commentError) setError(commentError.message);
@@ -379,7 +383,7 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
       const body = (commentDrafts[announcementId] ?? "").trim();
       if (!body && attachments.length === 0) throw new Error("Nhập nội dung hoặc đính kèm tệp trước khi gửi.");
       const { error: insertError } = await supabase.from("announcement_comments").insert({
-        announcement_id: announcementId, author_id: userId, body, attachments,
+        announcement_id: announcementId, author_id: userId, body, attachments, parent_comment_id: null,
       });
       if (insertError) throw insertError;
       setCommentDrafts(current => ({ ...current, [announcementId]: "" }));
@@ -388,6 +392,39 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể gửi bình luận.");
     }
+    setBusy(false);
+  }
+
+  async function saveCommentEdit(comment: Comment) {
+    if (comment.author_id !== userId || !editingCommentBody.trim()) return;
+    setBusy(true); setError("");
+    const { error: updateError } = await supabase.from("announcement_comments")
+      .update({ body: editingCommentBody.trim() }).eq("id", comment.id).eq("author_id", userId);
+    if (updateError) setError(updateError.message);
+    else { setEditingCommentId(null); setEditingCommentBody(""); setSuccess("Đã cập nhật bình luận."); await loadAnnouncements(); }
+    setBusy(false);
+  }
+
+  async function deleteComment(comment: Comment) {
+    if (comment.author_id !== userId || !window.confirm("Xóa bình luận này?")) return;
+    setBusy(true); setError("");
+    const { error: deleteError } = await supabase.from("announcement_comments").delete().eq("id", comment.id).eq("author_id", userId);
+    if (deleteError) setError(deleteError.message);
+    else { setSuccess("Đã xóa bình luận."); await loadAnnouncements(); }
+    setBusy(false);
+  }
+
+  async function replyToComment(event: FormEvent<HTMLFormElement>, announcementId: string, parent: Comment) {
+    event.preventDefault();
+    if (parent.author_id === userId || announcements.find(item => item.id === announcementId)?.author_id !== userId) return;
+    const body = (replyDrafts[parent.id] ?? "").trim();
+    if (!body) return;
+    setBusy(true); setError("");
+    const { error: insertError } = await supabase.from("announcement_comments").insert({
+      announcement_id: announcementId, author_id: userId, body, attachments: [], parent_comment_id: parent.id,
+    });
+    if (insertError) setError(insertError.message);
+    else { setReplyDrafts(current => ({ ...current, [parent.id]: "" })); setSuccess("Đã gửi câu trả lời."); await loadAnnouncements(); }
     setBusy(false);
   }
 
@@ -506,7 +543,14 @@ export function ClubWorkspacePage({ initialTab }: { initialTab: Tab }) {
                 <h3>{item.title}</h3>{item.body && <p>{item.body}</p>}<AttachmentList items={item.attachments}/>
                 {canPostAnnouncements && <button className="club-delete" onClick={() => void deleteAnnouncement(item)} disabled={busy}><Trash2 size={15}/> Xóa thông báo</button>}
                 {isApproved ? <div className="club-comments"><strong>Thảo luận ({comments.filter(comment=>comment.announcement_id===item.id).length})</strong>
-                  {comments.filter(comment=>comment.announcement_id===item.id).map(comment=><div className="club-comment" key={comment.id}><div className="club-post-meta"><span>{comment.author_id===userId ? "Bạn" : (comment.author_id ? memberNames[comment.author_id] : null) || "Thành viên"}</span><time>{formatDate(comment.created_at)}</time></div>{comment.body && <p>{comment.body}</p>}<AttachmentList items={comment.attachments}/></div>)}
+                  {comments.filter(comment=>comment.announcement_id===item.id && !comment.parent_comment_id).map(comment=><div className="club-comment-thread" key={comment.id}>
+                    <div className="club-comment"><div className="club-post-meta"><span>{comment.author_id===userId ? "Bạn" : (comment.author_id ? memberNames[comment.author_id] : null) || "Thành viên"}</span><time>{formatDate(comment.created_at)}</time></div>
+                      {editingCommentId===comment.id ? <div className="club-comment-edit"><textarea rows={2} value={editingCommentBody} onChange={event=>setEditingCommentBody(event.target.value)}/><button className="secondary" onClick={()=>void saveCommentEdit(comment)} disabled={busy||!editingCommentBody.trim()}>Lưu</button><button className="secondary" onClick={()=>setEditingCommentId(null)}>Hủy</button></div> : <>{comment.body && <p>{comment.body}</p>}<AttachmentList items={comment.attachments}/></>}
+                      {comment.author_id===userId && editingCommentId!==comment.id && <div className="club-message-actions"><button className="club-pin-action" onClick={()=>{setEditingCommentId(comment.id);setEditingCommentBody(comment.body);}}>Chỉnh sửa</button><button className="club-recall" onClick={()=>void deleteComment(comment)} disabled={busy}><Trash2 size={13}/> Xóa</button></div>}
+                    </div>
+                    {comments.filter(reply=>reply.parent_comment_id===comment.id).map(reply=><div className="club-comment club-comment-reply" key={reply.id}><div className="club-post-meta"><span>{reply.author_id===userId?"Bạn":memberNames[reply.author_id]||"Thành viên"} · <b>Trả lời</b></span><time>{formatDate(reply.created_at)}</time></div><p>{reply.body}</p>{reply.author_id===userId&&<div className="club-message-actions"><button className="club-pin-action" onClick={()=>{setEditingCommentId(reply.id);setEditingCommentBody(reply.body);}}>Chỉnh sửa</button><button className="club-recall" onClick={()=>void deleteComment(reply)} disabled={busy}><Trash2 size={13}/> Xóa</button></div>}{editingCommentId===reply.id&&<div className="club-comment-edit"><textarea rows={2} value={editingCommentBody} onChange={event=>setEditingCommentBody(event.target.value)}/><button className="secondary" onClick={()=>void saveCommentEdit(reply)} disabled={busy||!editingCommentBody.trim()}>Lưu</button><button className="secondary" onClick={()=>setEditingCommentId(null)}>Hủy</button></div>}</div>)}
+                    {item.author_id===userId && <form className="club-comment-form club-reply-form" onSubmit={event=>void replyToComment(event,item.id,comment)}><textarea rows={2} value={replyDrafts[comment.id]??""} onChange={event=>setReplyDrafts(current=>({...current,[comment.id]:event.target.value}))} placeholder="Trả lời câu hỏi này..."/><button className="secondary" type="submit" disabled={busy||!(replyDrafts[comment.id]??"").trim()}><MessageCircle size={15}/> Trả lời</button></form>}
+                  </div>)}
                   <form className="club-comment-form" onSubmit={event=>void submitComment(event,item.id)}>
                     <textarea rows={2} value={commentDrafts[item.id]??""} onChange={event=>setCommentDrafts(current=>({...current,[item.id]:event.target.value}))} placeholder="Đặt câu hỏi hoặc gửi ý kiến..."/>
                     <label className="club-file-label compact"><Paperclip size={15}/> Đính kèm<input type="file" multiple onChange={event=>setCommentFiles(current=>({...current,[item.id]:Array.from(event.target.files??[])}))}/></label>
