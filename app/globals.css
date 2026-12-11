@@ -1769,3 +1769,55 @@
 }
 .cubelet-face-logo img{width:70%;height:70%}
 
+
+/* Announcement comment editing and nested author replies. */
+.club-comment-thread{display:grid;gap:8px;margin-top:10px}
+.club-comment-reply{margin-left:24px;border-left:2px solid #6688d8;background:#111b2b}
+.club-comment-edit{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.club-comment-edit textarea{flex:1 1 100%;min-width:0}
+.club-reply-form{margin:4px 0 0 24px;padding:8px;border-left:2px solid #6688d8}
+.club-reply-form textarea{min-height:42px}
+
+/* Chat @mention autocomplete. */
+.club-chat-input-wrap{position:relative;flex:1;min-width:0}
+.club-chat-input-wrap>textarea{width:100%;display:block}
+.club-mention-menu{
+  position:absolute;z-index:30;left:0;bottom:calc(100% + 7px);
+  width:min(300px,100%);max-height:230px;overflow:auto;
+  padding:6px;border:1px solid #435675;border-radius:12px;
+  background:#101a2a;box-shadow:0 12px 32px #0008;
+}
+.club-mention-menu button{
+  display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;
+  border:0;border-radius:8px;background:transparent;color:#edf3ff;
+  text-align:left;cursor:pointer;
+}
+.club-mention-menu button:hover{background:#263751}
+.club-mention-avatar{
+  display:grid;place-items:center;width:27px;height:27px;flex:0 0 27px;
+  border-radius:50%;background:#304b78;color:#fff;font-size:12px;font-weight:800;
+}
+@media(max-width:760px){
+  /* Phone only: balance the six face controls into two even columns. */
+  .cube-turn-controls{
+    width:min(430px,calc(100% - 24px));
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:8px;
+    margin:14px auto 10px;
+  }
+  .cube-turn-pair{
+    min-width:0;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:6px;
+    padding:8px;
+    border-radius:12px;
+  }
+  .cube-turn-pair strong{font-size:12px;padding:3px 0 6px}
+  .cube-turn-pair button{height:42px;font-size:15px;border-radius:10px}
+  .club-chat-compose{align-items:stretch}
+  .club-chat-input-wrap{flex:1 1 100%;width:100%}
+  .club-chat-compose>.club-file-label{flex:1}
+  .club-chat-compose>button{min-width:90px}
+  .club-comment-reply,.club-reply-form{margin-left:12px}
+}
+
