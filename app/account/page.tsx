@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Camera, CheckCircle2, CircleAlert, Crown, LoaderCircle,
-  LogOut, Plus, Save, ShieldCheck, Trash2, UserRound, X, KeyRound, Users, Layers3,
+  LogOut, Plus, Save, ShieldCheck, Trash2, UserRound, X, KeyRound, Users, Layers3, Bell, CheckCheck,
 } from "lucide-react";
 import { createClient } from "../../lib/supabase";
 
@@ -19,6 +19,7 @@ type Handover = {
   status: "pending" | "completed" | "rejected" | "cancelled"; message: string | null;
   requested_at: string; responded_at: string | null; completed_at: string | null;
 };
+type Notice = { id:string; kind:string; title:string; body:string; created_at:string; read_at:string|null; target_type:string|null; target_id:string|null };
 type AuthSession = {
   session_id: string; created_at: string; refreshed_at: string | null;
   user_agent: string | null; ip_address: string | null; is_current: boolean;
@@ -57,6 +58,8 @@ export default function AccountPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [authSessions, setAuthSessions] = useState<AuthSession[]>([]);
+  const [activityRows, setActivityRows] = useState<Notice[]>([]);
+  const [activityBusy, setActivityBusy] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState("");
@@ -103,6 +106,9 @@ export default function AccountPage() {
     ]);
     if (sessionsResult.error) setError("Không tải được danh sách phiên đăng nhập: " + sessionsResult.error.message);
     else setAuthSessions((sessionsResult.data ?? []) as AuthSession[]);
+    const { data: notices, error: noticesError } = await supabase.from("member_notifications").select("id,kind,title,body,created_at,read_at,target_type,target_id").is("deleted_at",null).order("created_at",{ascending:false}).limit(150);
+    if (noticesError) setError("Không tải được hoạt động: " + noticesError.message);
+    else setActivityRows((notices ?? []) as Notice[]);
 
     if (profileResult.error) setError(profileResult.error.message);
     if (rolesResult.error) setError(rolesResult.error.message);
@@ -603,6 +609,17 @@ export default function AccountPage() {
             </div>
             <button className="primary" type="submit" disabled={busy}><Save size={17}/> Lưu thông tin cá nhân</button>
           </form>
+        </section>
+
+
+        <section className="panel account-panel account-activity-panel">
+          <div className="account-section-heading">
+            <div><span className="leadership-label">PERSONAL ACTIVITY</span><h2><Bell size={21}/> Hoạt động của tôi</h2><p>Thông báo về tài khoản, thẻ chức vụ, thảo luận và thành tích được tập trung ngay trong trang Tài khoản.</p></div>
+            <button type="button" className="secondary" onClick={() => void loadAccount(userId,email)} disabled={loading || busy}>Làm mới</button>
+          </div>
+          {activityRows.some(row=>!row.read_at) && <button type="button" className="secondary" onClick={async()=>{setActivityBusy("all");const now=new Date().toISOString();const {error}=await supabase.from("member_notifications").update({read_at:now}).is("read_at",null);if(error)setError("Không thể đánh dấu đã đọc: "+error.message);else setActivityRows(rows=>rows.map(row=>({...row,read_at:row.read_at??now})));setActivityBusy("");}} disabled={!!activityBusy}><CheckCheck size={16}/> Đánh dấu tất cả đã đọc ({activityRows.filter(row=>!row.read_at).length})</button>}
+          {activityRows.length===0 ? <div className="activity-empty"><Bell size={26}/><p>Chưa có hoạt động nào.</p></div> :
+            <div className="activity-list">{activityRows.map(row=><article className={"activity-item "+(!row.read_at?"unread":"")} key={row.id}><span className="activity-dot"/><div className="activity-copy"><strong>{row.title}</strong><p>{row.body}</p><time>{formatDate(row.created_at)}</time>{row.target_type==="announcement"&&row.target_id&&<Link href="/announcements">Mở thảo luận</Link>}</div><div className="activity-actions">{!row.read_at&&<button type="button" className="secondary" onClick={async()=>{setActivityBusy(row.id);const now=new Date().toISOString();const {error}=await supabase.from("member_notifications").update({read_at:now}).eq("id",row.id);if(error)setError(error.message);else setActivityRows(rows=>rows.map(item=>item.id===row.id?{...item,read_at:now}:item));setActivityBusy("");}} disabled={!!activityBusy}>Đã đọc</button>}<button type="button" className="activity-delete" title="Xóa hoạt động" onClick={async()=>{setActivityBusy(row.id);const {error}=await supabase.from("member_notifications").update({deleted_at:new Date().toISOString()}).eq("id",row.id);if(error)setError(error.message);else setActivityRows(rows=>rows.filter(item=>item.id!==row.id));setActivityBusy("");}} disabled={!!activityBusy}><Trash2 size={16}/></button></div></article>)}</div>}
         </section>
 
         <section className="panel account-panel">
